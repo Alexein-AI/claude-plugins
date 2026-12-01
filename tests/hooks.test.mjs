@@ -527,7 +527,7 @@ describe("status", () => {
     await t.runHook("prompt", { session_id: "s1", prompt: ASK }, { net });
     let shown = await t.command("status");
     assert.match(shown, /API key: refused \(HTTP 401\) at /);
-    assert.match(shown, /My memory › Keys/);
+    assert.match(shown, /My memory › Personal keys/);
     assert.match(shown, /Saving sessions: off until the key is replaced/);
     assert.doesNotMatch(fs.readFileSync(path.join(t.data, "refused.json"), "utf8"), /tm_testkey/);
     // `refuse`: the same key is not tried again, and nothing is recorded to send with it.

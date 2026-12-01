@@ -68,7 +68,7 @@ to. They use the same sign-in as the memory tools:
   after **Cancel** it never opens by itself again. `/alexein:sign-in` opens it whenever you like, and
   `ALEXEIN_SIGN_IN=0` in the environment keeps it from ever opening by itself. Recall starts with your next
   message. The key it
-  makes is a personal key labelled **Claude Code · your computer's name**, listed under **My memory › Keys** where
+  makes is a personal key labelled **Claude Code · your computer's name**, listed under **My memory › Personal keys** where
   you can revoke it; it is kept in the plugin's data folder, readable only by you. Sessions started by scripts
   (`claude -p`), in CI or over SSH never open a browser. With a self-hosted **Alexein API address**, it opens only
   once `ALEXEIN_CONSOLE_URL` names that Alexein's app; otherwise set a personal key from it.
@@ -90,7 +90,7 @@ Signed in, or with an API key:
   session starts. If the API refuses the key (it was revoked), nothing is looked up or saved with it again until
   you set a new one, and `/alexein:status` says so.
 
-To use a key of your own instead of signing in, make a personal key in the Alexein app under **My memory › Keys**
+To use a key of your own instead of signing in, make a personal key in the Alexein app under **My memory › Personal keys**
 (choose **Read and write** to save sessions). Then run `/plugin` in Claude Code, open **Installed**, choose **alexein**, select
 **Configure options**, and paste it into **Alexein API key**. The key is kept in your system's secure credential
 store, not in your settings file. The same dialog has **Save sessions to memory**: turn it off to keep recall but
@@ -120,7 +120,7 @@ error for each. What they keep on your computer is in Claude Code's data folder 
 
 The tools are listed at [docs.alexein.ai/mcp/tools](https://docs.alexein.ai/mcp/tools). Everything Claude Code saves can be
 seen and erased in the Alexein app, under **My memory**. To disconnect, revoke the
-plugin's key (**Claude Code · your computer's name**) under **My memory › Keys** in the app, or uninstall the plugin.
+plugin's key (**Claude Code · your computer's name**) under **My memory › Personal keys** in the app, or uninstall the plugin.
 
 ## The same hooks in other agents
 
