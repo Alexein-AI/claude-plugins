@@ -638,8 +638,9 @@ class Capture(Base):
 class Secrets(Base):
     CASES = [
         ("my key is sk-ant-api03-AbCdEfGhIjKlMnOpQrStUv", "sk-ant"),
-        ("use tm_Q2v8rT0pLm4NcX7yWbE1sDk9_aZ-3fH6jK0mP2rS4tV please", "Q2v8rT0p"),
-        ("use ax_Q2v8rT0pLm4NcX7yWbE1sDk9_aZ-3fH6jK0mP2rS4tV please", "Q2v8rT0p"),
+        ("use tm_LRMhKv2thx4Ff94-_U2xYS9BqIgcEsYO9shqmavsU98 please", "LRMhKv2t"),
+        ("use ax_8o8FLLeZz8h4gp4qJ0ByijxWsa8RdFAXdrXgUCGGgdM please", "8o8FLLeZ"),
+        ("the key was ax_CNVt_yNhh4PoaCVpv1oe9-uGKnPlN4quIVw9rasTewA.", "CNVt_yNh"),
         ("token ghp_abcdefghijklmnopqrstuvwxyz0123456789", "ghp_"),
         ("aws AKIAIOSFODNN7EXAMPLE now", "AKIAIOSFODNN7EXAMPLE"),
         ("password=hunter2!!", "hunter2"),
@@ -670,8 +671,14 @@ class Secrets(Base):
             "Run make test and fix the 3 failures.",
             "def tokens(): pass",
             "set ax_short and tm_short",
+            # A key is exactly 43 characters after its prefix, one a capital or a digit, with no
+            # key character on either side: names in the same prefixes are kept.
             "g.ax_row_dendrogram.set_visible(False)",
             "fig, ax_temperature_plot = plt.subplots()",
+            "fig, ax_histogram_of_the_residuals_against_fitted_values_by_group = plt.subplots()",
+            "ax_cv_cxx_compile_cxx11__std_gnupp11_with_extended_flags",
+            "tm_struct_field_that_is_really_long_for_some_reason_ok",
+            "ax_histogram_of_the_residuals_by_group_and_age",
         ):
             self.assertEqual(hooks.strip_secrets(text), text)
 
