@@ -638,8 +638,8 @@ class Capture(Base):
 class Secrets(Base):
     CASES = [
         ("my key is sk-ant-api03-AbCdEfGhIjKlMnOpQrStUv", "sk-ant"),
-        ("use tm_AbC1234567890xyzLMNOP please", "tm_AbC"),
-        ("use ax_AbC1234567890xyzLMNOP please", "ax_AbC"),
+        ("use tm_Q2v8rT0pLm4NcX7yWbE1sDk9_aZ-3fH6jK0mP2rS4tV please", "Q2v8rT0p"),
+        ("use ax_Q2v8rT0pLm4NcX7yWbE1sDk9_aZ-3fH6jK0mP2rS4tV please", "Q2v8rT0p"),
         ("token ghp_abcdefghijklmnopqrstuvwxyz0123456789", "ghp_"),
         ("aws AKIAIOSFODNN7EXAMPLE now", "AKIAIOSFODNN7EXAMPLE"),
         ("password=hunter2!!", "hunter2"),
@@ -670,6 +670,8 @@ class Secrets(Base):
             "Run make test and fix the 3 failures.",
             "def tokens(): pass",
             "set ax_short and tm_short",
+            "g.ax_row_dendrogram.set_visible(False)",
+            "fig, ax_temperature_plot = plt.subplots()",
         ):
             self.assertEqual(hooks.strip_secrets(text), text)
 
