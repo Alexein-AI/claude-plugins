@@ -32,7 +32,7 @@ starts (or run `/alexein:sign-in`); select **Allow** there. It serves both the m
 memory on their own (see below). Until you allow it, `/mcp` lists alexein with one tool, `alexein_sign_in`, which
 opens the sign-in again; once you allow it, the memory tools appear in the same session.
 
-The plugin needs [Node.js](https://nodejs.org) 18 or later on your `PATH`, as `node`.
+The plugin needs [Node.js](https://nodejs.org) 20 or later on your `PATH`, as `node`.
 
 Coming from 0.2: if you signed the hooks in, there is nothing to do. If you used only `/mcp` › **Authenticate**,
 run `/alexein:sign-in` once; the memory tools now use the same sign-in as the hooks.
@@ -112,7 +112,7 @@ Commands:
 - `/alexein:status`: whether the hooks are signed in or a key is set (and whether the API refused it), whether
   automatic recall and saving are on or paused, and how many exchanges wait to be sent.
 
-The memory tools and the hooks run with Node.js (18 or later) on your `PATH`; without it, Claude Code reports an
+The memory tools and the hooks run with Node.js (20 or later) on your `PATH`; without it, Claude Code reports an
 error for each. What they keep on your computer is in Claude Code's data folder for the plugin
 (`~/.claude/plugins/data/alexein-alexein/`) and is removed when you uninstall the plugin.
 
