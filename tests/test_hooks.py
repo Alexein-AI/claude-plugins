@@ -639,6 +639,7 @@ class Secrets(Base):
     CASES = [
         ("my key is sk-ant-api03-AbCdEfGhIjKlMnOpQrStUv", "sk-ant"),
         ("use tm_AbC1234567890xyzLMNOP please", "tm_AbC"),
+        ("use ax_AbC1234567890xyzLMNOP please", "ax_AbC"),
         ("token ghp_abcdefghijklmnopqrstuvwxyz0123456789", "ghp_"),
         ("aws AKIAIOSFODNN7EXAMPLE now", "AKIAIOSFODNN7EXAMPLE"),
         ("password=hunter2!!", "hunter2"),
@@ -668,6 +669,7 @@ class Secrets(Base):
             "Refactor the ledger to use Postgres.",
             "Run make test and fix the 3 failures.",
             "def tokens(): pass",
+            "set ax_short and tm_short",
         ):
             self.assertEqual(hooks.strip_secrets(text), text)
 
