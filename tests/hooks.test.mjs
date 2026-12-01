@@ -350,7 +350,8 @@ describe("capture", () => {
 describe("secrets", () => {
   const CASES = [
     ["my key is sk-ant-api03-AbCdEfGhIjKlMnOpQrStUv", "sk-ant"],
-    ["use tm_AbC1234567890xyzLMNOP please", "tm_AbC"],
+    ["use tm_AbC1234567890xyzLMNOPqrstuVWXYZ_abcdefg-hij please", "tm_AbC"],
+    ["use ax_AbC1234567890xyzLMNOPqrstuVWXYZ_abcdefg-hij please", "ax_AbC"],
     ["token ghp_abcdefghijklmnopqrstuvwxyz0123456789", "ghp_"],
     ["aws AKIAIOSFODNN7EXAMPLE now", "AKIAIOSFODNN7EXAMPLE"],
     ["password=hunter2!!", "hunter2"],
@@ -377,7 +378,14 @@ describe("secrets", () => {
   });
 
   it("keeps ordinary text", () => {
-    for (const text of ["Refactor the ledger to use Postgres.", "Run make test and fix the 3 failures.", "def tokens(): pass"])
+    for (const text of [
+      "Refactor the ledger to use Postgres.",
+      "Run make test and fix the 3 failures.",
+      "def tokens(): pass",
+      "set ax_short and tm_short",
+      "g.ax_row_dendrogram.set_visible(False)",
+      "fig, ax_temperature_plot = plt.subplots()",
+    ])
       assert.equal(hooks.stripSecrets(text), text);
   });
 
@@ -614,13 +622,16 @@ describe("manifest", () => {
     assert.deepEqual(server.env, {
       CLAUDE_PLUGIN_OPTION_API_KEY: "${user_config.api_key}",
       CLAUDE_PLUGIN_OPTION_API_URL: "${user_config.api_url}",
+      CLAUDE_PLUGIN_OPTION_TOOLS_SAVE: "${user_config.tools_save}",
     });
   });
 
   it("declares the options and one version", () => {
     const manifest = read(path.join(PLUGIN, ".claude-plugin", "plugin.json"));
     const options = manifest.userConfig;
-    assert.deepEqual(new Set(Object.keys(options)), new Set(["api_key", "capture", "api_url"]));
+    assert.deepEqual(new Set(Object.keys(options)), new Set(["api_key", "capture", "tools_save", "api_url"]));
+    assert.equal(options.tools_save.type, "boolean");
+    assert.equal(options.tools_save.default, true);
     assert.equal(options.api_key.sensitive, true);
     assert.equal(options.api_key.required, false);
     assert.equal(options.capture.type, "boolean");

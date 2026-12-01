@@ -24,19 +24,25 @@ In Claude Code, send these one at a time, and let each finish:
 ```
 
 Claude Code asks where to install it: choose **Install for you (user scope)**. It then asks for the plugin's
-options, or says "3 userConfig options not yet set": all three are optional, so leave the API key empty and keep
+options, or says "4 userConfig options not yet set": all four are optional, so leave the API key empty and keep
 the others as they are.
 
 One sign-in follows, in your browser, with no key to copy: Alexein's sign-in opens by itself when the next session
 starts (or run `/alexein:sign-in`); select **Allow** there. It serves both the memory tools and the hooks that use
-memory on their own (see below). The memory tools wait about 25 seconds for it at the start of that first session;
-if you take longer, run `/mcp`, choose **alexein** and select **Reconnect** once you have allowed it, or start a new
-session.
+memory on their own (see below). Until you allow it, `/mcp` lists alexein with one tool, `alexein_sign_in`, which
+opens the sign-in again; once you allow it, the memory tools appear in the same session.
 
 The plugin needs [Node.js](https://nodejs.org) 18 or later on your `PATH`, as `node`.
 
 Coming from 0.2: if you signed the hooks in, there is nothing to do. If you used only `/mcp` › **Authenticate**,
 run `/alexein:sign-in` once; the memory tools now use the same sign-in as the hooks.
+
+What is saved is yours to choose, in the plugin's options (`/plugin` › **Installed** › **alexein** › **Configure
+options**), before or after you sign in. The sign-in page lists what the plugin does with its key:
+- **Save sessions to memory** (on by default): what you ask and Claude Code's final replies, with the names of files
+  changed and commands run (below). Off keeps recall, and saves no session.
+- **Memory tools may save** (on by default): Claude Code may save facts with `memory_add`. Off keeps the memory tools
+  read-only, as the read-only choice of the earlier `/mcp` sign-in did.
 
 To connect without the plugin:
 
@@ -113,8 +119,8 @@ error for each. What they keep on your computer is in Claude Code's data folder 
 ## What it can do
 
 The tools are listed at [docs.alexein.ai/mcp/tools](https://docs.alexein.ai/mcp/tools). Everything Claude Code saves can be
-seen and erased in the Alexein app, under **My memory**. To disconnect, select **Disconnect** on Claude Code in **My memory › AI
-assistants** in the app, or run `/mcp` and log out.
+seen and erased in the Alexein app, under **My memory**. To disconnect, revoke the
+plugin's key (**Claude Code · your computer's name**) under **My memory › Keys** in the app, or uninstall the plugin.
 
 ## The same hooks in other agents
 

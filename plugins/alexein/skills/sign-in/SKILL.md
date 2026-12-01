@@ -1,5 +1,5 @@
 ---
-description: "Sign the Alexein hooks in through your browser, so Claude Code looks up your memory and saves your sessions on its own. No API key to copy."
+description: "Sign the Alexein plugin in through your browser: its memory tools, and the hooks that look up your memory and save your sessions on their own. No API key to copy."
 disable-model-invocation: true
 allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs" sign-in *)
 ---
