@@ -1,18 +1,19 @@
 .PHONY: test check sync
 
-# The hooks' tests: Python's standard library only, no network.
+# The hooks' tests: Node.js alone, no network beyond stand-ins on 127.0.0.1.
 test:
-	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
+	node --test tests/*.test.mjs
 
 # The tests, and Claude Code's own check of the plugin and the marketplace.
 check: test
 	claude plugin validate ./plugins/alexein
 	claude plugin validate .
 
-# The other agents' plugins carry a copy of the hooks script: copy it into those checkouts when they sit beside this
-# one (copilot-plugin, cursor-plugin, antigravity-plugin).
-SCRIPT := plugins/alexein/scripts/alexein_hooks.py
+# The other agents' plugins, and @alexein/cli, carry a copy of the hooks script: copy it into those
+# checkouts when they sit beside this one (copilot-plugin, cursor-plugin, antigravity-plugin, sdk).
+SCRIPT := plugins/alexein/scripts/alexein_hooks.mjs
 sync:
 	@for repo in copilot-plugin cursor-plugin antigravity-plugin; do \
 	  if [ -d ../$$repo ]; then mkdir -p ../$$repo/scripts && cp $(SCRIPT) ../$$repo/scripts/ && echo "copied to ../$$repo"; fi; \
 	done
+	@if [ -d ../sdk/integrations/cli-js ]; then mkdir -p ../sdk/integrations/cli-js/hooks && cp $(SCRIPT) ../sdk/integrations/cli-js/hooks/ && echo "copied to ../sdk/integrations/cli-js/hooks"; fi

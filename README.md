@@ -27,11 +27,16 @@ Claude Code asks where to install it: choose **Install for you (user scope)**. I
 options, or says "3 userConfig options not yet set": all three are optional, so leave the API key empty and keep
 the others as they are.
 
-Two sign-ins follow, both in your browser and neither needing a key. The memory tools: run `/mcp` in Claude Code,
-choose **alexein** and select **Authenticate**, sign in, choose what Claude Code may do (read only, or read and
-save), and select **Allow**; until then, `/mcp` lists alexein as needing authentication. The hooks that use memory
-on their own: Alexein's sign-in opens by itself when the next session starts (or run `/alexein:sign-in`); select
-**Allow** there too (see below).
+One sign-in follows, in your browser, with no key to copy: Alexein's sign-in opens by itself when the next session
+starts (or run `/alexein:sign-in`); select **Allow** there. It serves both the memory tools and the hooks that use
+memory on their own (see below). The memory tools wait about 25 seconds for it at the start of that first session;
+if you take longer, run `/mcp`, choose **alexein** and select **Reconnect** once you have allowed it, or start a new
+session.
+
+The plugin needs [Node.js](https://nodejs.org) 18 or later on your `PATH`, as `node`.
+
+Coming from 0.2: if you signed the hooks in, there is nothing to do. If you used only `/mcp` › **Authenticate**,
+run `/alexein:sign-in` once; the memory tools now use the same sign-in as the hooks.
 
 To connect without the plugin:
 
@@ -39,7 +44,7 @@ To connect without the plugin:
 claude mcp add --transport http --scope user alexein https://api.alexein.ai/v1/mcp
 ```
 
-then run `/mcp`, choose **alexein**, and sign in.
+then run `/mcp`, choose **alexein**, and sign in. That gives the memory tools alone, without the hooks below.
 
 ### Updates
 
@@ -50,7 +55,7 @@ open **Marketplaces**, choose **alexein** and select **Turn on auto-update**. To
 ## Recall and saving sessions
 
 The plugin also adds hooks to Claude Code, so it uses your memory on its own, without waiting for Claude to decide
-to. They need the plugin signed in to your Alexein account, apart from the memory tools' own sign-in:
+to. They use the same sign-in as the memory tools:
 
 - **Sign-in.** The first time a session starts without it, your browser opens Alexein's sign-in, where you choose
   **Allow**. Nothing is copied or pasted. If you leave it, it opens again at most once a day, three times in all;
@@ -62,7 +67,7 @@ to. They need the plugin signed in to your Alexein account, apart from the memor
   (`claude -p`), in CI or over SSH never open a browser. With a self-hosted **Alexein API address**, it opens only
   once `ALEXEIN_CONSOLE_URL` names that Alexein's app; otherwise set a personal key from it.
 - Until then, at the start of every session the hooks add only a short note on how to use the memory tools, and
-  that recall is off. Nothing is read or sent.
+  that recall is off. Nothing is read or sent, and the memory tools say how to sign in when Claude calls them.
 
 Signed in, or with an API key:
 
@@ -88,8 +93,9 @@ save nothing.
 Without the dialog (a script, a remote machine), pass the key when you install, with
 `claude plugin install alexein@alexein --config api_key=<your key>`, or set it later by sending
 `{"api_key": "<your key>"}` on standard input to `claude plugin configure alexein@alexein --values-stdin`. The
-hooks use a key only once Alexein says it is a personal key: a project's key (the one your own app uses) would save
-your sessions to an app user of that project, so it is not used, and `/alexein:status` says so.
+memory tools and the hooks use a key only once Alexein says it is a personal key: a project's key (the one your own
+app uses) would save your sessions to an app user of that project, so it is not used, and `/alexein:status` says
+so.
 
 Commands:
 
@@ -100,9 +106,9 @@ Commands:
 - `/alexein:status`: whether the hooks are signed in or a key is set (and whether the API refused it), whether
   automatic recall and saving are on or paused, and how many exchanges wait to be sent.
 
-The hooks need Python 3 on your `PATH`, as `python3` or, where that is missing (as on Windows), `python`. Without
-it, the memory tools still work, but Claude Code reports a hook error at each session start. What they keep on your computer is in Claude Code's data folder for the
-plugin (`~/.claude/plugins/data/alexein-alexein/`) and is removed when you uninstall the plugin.
+The memory tools and the hooks run with Node.js (18 or later) on your `PATH`; without it, Claude Code reports an
+error for each. What they keep on your computer is in Claude Code's data folder for the plugin
+(`~/.claude/plugins/data/alexein-alexein/`) and is removed when you uninstall the plugin.
 
 ## What it can do
 
@@ -112,17 +118,20 @@ assistants** in the app, or run `/mcp` and log out.
 
 ## The same hooks in other agents
 
-`plugins/alexein/scripts/alexein_hooks.py` also runs in other coding agents, as
-`alexein_hooks.py run <host> <action>`; what each agent sends is turned into what Claude Code sends, so the same
-code does the work. Their plugins carry a copy (`make sync` copies it into checkouts beside this one):
+`plugins/alexein/scripts/alexein_hooks.mjs` also runs in other coding agents, as
+`alexein_hooks.mjs run <host> <action>`; what each agent sends is turned into what Claude Code sends, so the same
+code does the work. Their plugins and `@alexein/cli` carry a copy (`make sync` copies it into checkouts beside this
+one):
 
 | Agent | Plugin | How Alexein is used | First-message recall | Saving sessions |
 |---|---|---|---|---|
 | GitHub Copilot (CLI and VS Code) | [copilot-plugin](https://github.com/Alexein-AI/copilot-plugin), `com.github.copilot/hooks/hooks.json` | session start | with the first tool result (its prompt hook can't add context) | reply from its transcript |
 | Cursor | [cursor-plugin](https://github.com/Alexein-AI/cursor-plugin), `hooks/hooks.json` | an always-on rule | with the first tool result | reply from `afterAgentResponse` |
 | Antigravity | [antigravity-plugin](https://github.com/Alexein-AI/antigravity-plugin), `hooks.json` | `rules/AGENTS.md` | `PreInvocation` | reply from its transcript; no session end, so the rest goes at a later session start |
-| Codex | none yet: plugin hooks run only for plugins installed by hand in its desktop app | session start | yes | `last_assistant_message` |
+| Codex | none: `npx @alexein/cli connect` adds the hooks and the memory tools, on one sign-in | session start | yes | `last_assistant_message` |
 | Gemini CLI | none yet (an extension can carry hooks) | session start | yes | `AfterAgent` |
+| OpenCode | none yet: `npx @alexein/cli connect` adds the memory tools, with their own sign-in | the memory tools' instructions | no | no |
+| OpenClaw | none yet: `npx @alexein/cli connect` adds the memory tools, with their own sign-in | the memory tools' instructions | no | no |
 
 Outside Claude Code there are no plugin options: the key is `ALEXEIN_API_KEY` (or `api_key` in
 `~/.config/alexein/hooks.json`), used only if it is a personal key, with `ALEXEIN_CAPTURE=false` to keep recall only and `ALEXEIN_API_URL` for a
@@ -133,8 +142,8 @@ work there as the slash commands do here.
 
 ## Development
 
-`make test` runs the hooks' tests (Python's standard library only; nothing beyond this computer is reached: the
-sign-in's tests run a stand-in console on `127.0.0.1`). `make check` also runs `claude plugin validate`.
+`make test` runs the tests (Node.js alone; nothing beyond this computer is reached: the sign-in's and the memory
+tools' tests run stand-ins on `127.0.0.1`). `make check` also runs `claude plugin validate`.
 
 Three behaviours are off unless their environment variable is `1`, while they are measured:
 `ALEXEIN_RECALL_EVERY_PROMPT` (a later message on a new topic is looked up too), `ALEXEIN_RECALL_BEFORE_EDIT` (the
