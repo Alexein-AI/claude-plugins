@@ -9,9 +9,9 @@
   "plugins": [
     {
       "name": "alexein",
-      "description": "Connects Claude Code to your Alexein memory, so it can search what you have told it and save what it learns. Signs in with your Alexein account the first time.",
+      "description": "Connects Claude Code to your Alexein memory, so it can search what you have told it and save what it learns. Signs in once, through your browser, for the memory tools and the hooks alike.",
       "source": "./plugins/alexein",
-      "version": "0.2.4",
+      "version": "0.3.0",
       "category": "productivity",
       "tags": ["memory", "mcp", "alexein"]
     }
