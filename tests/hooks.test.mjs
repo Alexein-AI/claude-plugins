@@ -385,6 +385,8 @@ describe("secrets", () => {
       "set ax_short and tm_short",
       "g.ax_row_dendrogram.set_visible(False)",
       "fig, ax_temperature_plot = plt.subplots()",
+      "ax_histogram_of_the_residuals_against_fitted_values_by_group",
+      "ax_cv_prog_cc_works",
     ])
       assert.equal(hooks.stripSecrets(text), text);
   });
