@@ -1,8 +1,16 @@
 {
   "mcpServers": {
     "alexein": {
-      "type": "http",
-      "url": "https://api.alexein.ai/v1/mcp"
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs",
+        "mcp"
+      ],
+      "env": {
+        "CLAUDE_PLUGIN_OPTION_API_KEY": "${user_config.api_key}",
+        "CLAUDE_PLUGIN_OPTION_API_URL": "${user_config.api_url}",
+        "CLAUDE_PLUGIN_OPTION_TOOLS_SAVE": "${user_config.tools_save}"
+      }
     }
   }
 }

@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" session-start || python \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" session-start",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs\" session-start",
             "timeout": 5
           }
         ]
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" prompt || python \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" prompt",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs\" prompt",
             "timeout": 5
           }
         ]
@@ -30,7 +30,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" pre-tool || python \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" pre-tool",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs\" pre-tool",
             "timeout": 5
           }
         ]
@@ -42,7 +42,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" tool || python \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" tool",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs\" tool",
             "timeout": 3
           }
         ]
@@ -54,7 +54,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" tool-failed || python \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" tool-failed",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs\" tool-failed",
             "timeout": 3
           }
         ]
@@ -65,7 +65,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" stop || python \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" stop",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs\" stop",
             "timeout": 5
           }
         ]
@@ -76,7 +76,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" flush || python \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" flush",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs\" flush",
             "timeout": 5
           }
         ]
@@ -87,7 +87,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" flush || python \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.py\" flush",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs\" flush",
             "timeout": 2
           }
         ]
