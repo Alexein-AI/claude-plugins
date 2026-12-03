@@ -1,0 +1,18 @@
+{
+  "name": "alexein-ai",
+  "description": "Long-term memory for Claude Code: it searches what you have told it before answering and saves what it learns, across sessions and apps. Signs in once, through your browser.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Alexein AI",
+    "email": "zainali@alexein.ai",
+    "url": "https://alexein.ai"
+  },
+  "homepage": "https://docs.alexein.ai/mcp",
+  "license": "MIT",
+  "privacyPolicyUrl": "https://alexein.ai/legal/privacy",
+  "termsOfServiceUrl": "https://alexein.ai/legal/terms",
+  "supportUrl": "https://docs.alexein.ai/mcp/troubleshooting",
+  "repository": "https://github.com/Alexein-AI/claude-plugins",
+  "icon": "./.claude-plugin/icon.png",
+  "keywords": ["memory", "mcp", "alexein"]
+}
