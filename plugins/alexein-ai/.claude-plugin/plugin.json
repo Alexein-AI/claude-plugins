@@ -1,5 +1,6 @@
 {
   "name": "alexein-ai",
+  "displayName": "Alexein AI",
   "description": "Long-term memory for Claude Code: it searches what you have told it before answering and saves what it learns, across sessions and apps. Signs in once, through your browser.",
   "version": "1.0.0",
   "author": {
