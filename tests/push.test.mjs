@@ -1,7 +1,8 @@
 // Memory pushed into the agent (the C2 flags), and the browser sign-in (C1).
 //
 // ALEXEIN_RECALL_EVERY_PROMPT, ALEXEIN_RECALL_BEFORE_EDIT and ALEXEIN_ASK_CATCH are read from the
-// environment, on unless "0" (or "false", "no", "off"). The sign-in runs against a stand-in console on 127.0.0.1; nothing
+// environment: the first and the third on unless "0" (or "false", "no", "off"), the second off unless
+// set. The sign-in runs against a stand-in console on 127.0.0.1; nothing
 // else is reached.
 
 import assert from "node:assert/strict";
@@ -130,7 +131,7 @@ describe("every prompt", () => {
     assert.match(fs.readFileSync(path.join(t.data, "errors.log"), "utf8"), /recall again: no answer in time/);
   });
 
-  it("is on by default, and off with 0", async () => {
+  it("is on by default, and off with 0; the search before an edit is off by default", async () => {
     const env = { ...t.env, ALEXEIN_RECALL_EVERY_PROMPT: "0" };
     await t.runHook("prompt", { ...b, prompt: LEDGER }, { env, net: network(respond(200, SEARCH)) });
     assert.equal(await t.runHook("prompt", { ...b, prompt: "change the scheduler rate limit default" }, { env }), "");
@@ -140,9 +141,10 @@ describe("every prompt", () => {
     for (const value of [undefined, "", "1", "yes"]) {
       const config = new hooks.Config({ env: value === undefined ? unset : { ...unset, ALEXEIN_RECALL_EVERY_PROMPT: value } });
       assert.equal(config.recallEvery, true, String(value));
-      assert.equal(config.recallEdit, true, String(value));
       assert.equal(config.askCatch, true, String(value));
     }
+    assert.equal(new hooks.Config({ env: unset }).recallEdit, false);
+    assert.equal(new hooks.Config({ env: { ...unset, ALEXEIN_RECALL_BEFORE_EDIT: "1" } }).recallEdit, true);
   });
 
   it("leaves the first prompt as it was", async () => {
@@ -202,8 +204,8 @@ describe("before an edit", () => {
     assert.equal(searches(net), 1);
   });
 
-  it("is off with the flag at 0, without a key, or while paused", async () => {
-    assert.equal(await t.runHook("pre-tool", EDIT, { env: { ...t.env, ALEXEIN_RECALL_BEFORE_EDIT: "0" } }), "");
+  it("is off without the flag, without a key, or while paused", async () => {
+    assert.equal(await t.runHook("pre-tool", EDIT, { env: without(t.env, "ALEXEIN_RECALL_BEFORE_EDIT") }), "");
     assert.equal(await t.runHook("pre-tool", EDIT, { env: without(t.env, "CLAUDE_PLUGIN_OPTION_API_KEY") }), "");
     await t.command("pause");
     assert.equal(await t.runHook("pre-tool", EDIT), "");

@@ -23,7 +23,7 @@
     "api_key": {
       "type": "string",
       "title": "Alexein API key (optional)",
-      "description": "Optional. A personal key from My memory > Personal keys in the Alexein app; Read and write to save sessions. Without one, the plugin signs in through your browser the first time (or with /alexein:sign-in), which does the same. Signed in or with a key, your messages and the files Claude edits are looked up in your memory as the session goes on, and your sessions are saved to it.",
+      "description": "Optional. A personal key from My memory > Personal keys in the Alexein app; Read and write to save sessions. Without one, the plugin signs in through your browser the first time (or with /alexein:sign-in), which does the same. Signed in or with a key, your messages are looked up in your memory as the session goes on, and your sessions are saved to it.",
       "sensitive": true,
       "required": false
     },

@@ -11,7 +11,7 @@
 //     session-start   prints how Alexein is used (no network); sends what earlier sessions left unsent
 //     prompt          on a session's first prompt, one search of the person's memory, given as context;
 //                     unless ALEXEIN_RECALL_EVERY_PROMPT=0, again on a later prompt with a new topic
-//     pre-tool        unless ALEXEIN_RECALL_BEFORE_EDIT=0, before a file's first edit in a session, what
+//     pre-tool        with ALEXEIN_RECALL_BEFORE_EDIT=1, before a file's first edit in a session, what
 //                     memory holds about that file, given as context beside the edit's result
 //     tool            notes a file changed or a command run (never its contents or its output)
 //     reply           keeps the agent's reply for the stop after it (Cursor's afterAgentResponse)
@@ -368,8 +368,11 @@ export function usableApi(url) {
   return parts.protocol === "http:" && LOOPBACK.has(parts.hostname);
 }
 
-// The behaviour flags (contract C2 with the bench): on unless "0", "false", "no" or "off".
+// The behaviour flags (contract C2 with the bench), each with its default: "0", "false", "no" or
+// "off" turns one off, any other value on. The search before a file's first edit stays off unless
+// asked for: one retrieval per file edited was more than it gave.
 export const FLAGS = ["ALEXEIN_RECALL_EVERY_PROMPT", "ALEXEIN_RECALL_BEFORE_EDIT", "ALEXEIN_ASK_CATCH"];
+export const FLAG_DEFAULTS = { ALEXEIN_RECALL_EVERY_PROMPT: true, ALEXEIN_RECALL_BEFORE_EDIT: false, ALEXEIN_ASK_CATCH: true };
 
 const SIGNED_IN = "signed-in.json";
 const KINDS = "key-kind.json"; // what the API said each key is, by fingerprint (never the key)
@@ -459,7 +462,7 @@ export function defaultData(hostId = CLAUDE) {
  * key would be an app user of that project. With no usable key, the key a browser sign-in kept
  * (`signedIn`), on the API it was minted for, unless another API is configured. And the data
  * directory: the agent's plugin data directory where it names one, or a folder of this host's own.
- * The behaviour flags (FLAGS) come from the environment, on unless turned off ("0").
+ * The behaviour flags (FLAGS) come from the environment, each with its default (FLAG_DEFAULTS).
  */
 export class Config {
   constructor({ env = null, data = null, host: hostId = CLAUDE } = {}) {
@@ -513,7 +516,7 @@ export class Config {
     }
     this.apiOk = usableApi(this.api);
     this.refused = refusal(this);
-    [this.recallEvery, this.recallEdit, this.askCatch] = FLAGS.map((name) => flag(env[name], true));
+    [this.recallEvery, this.recallEdit, this.askCatch] = FLAGS.map((name) => flag(env[name], FLAG_DEFAULTS[name]));
     this.askCatch = this.askCatch && this.host.askCatch;
   }
 
