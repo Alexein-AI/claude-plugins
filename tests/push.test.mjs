@@ -1,7 +1,8 @@
 // Memory pushed into the agent (the C2 flags), and the browser sign-in (C1).
 //
 // ALEXEIN_RECALL_EVERY_PROMPT, ALEXEIN_RECALL_BEFORE_EDIT and ALEXEIN_ASK_CATCH are read from the
-// environment, off unless "1". The sign-in runs against a stand-in console on 127.0.0.1; nothing
+// environment: the first and the third on unless "0" (or "false", "no", "off"), the second off unless
+// set. The sign-in runs against a stand-in console on 127.0.0.1; nothing
 // else is reached.
 
 import assert from "node:assert/strict";
@@ -130,12 +131,20 @@ describe("every prompt", () => {
     assert.match(fs.readFileSync(path.join(t.data, "errors.log"), "utf8"), /recall again: no answer in time/);
   });
 
-  it("is off by default", async () => {
-    const env = without(t.env, ...Object.keys(FLAGS));
+  it("is on by default, and off with 0; the search before an edit is off by default", async () => {
+    const env = { ...t.env, ALEXEIN_RECALL_EVERY_PROMPT: "0" };
     await t.runHook("prompt", { ...b, prompt: LEDGER }, { env, net: network(respond(200, SEARCH)) });
     assert.equal(await t.runHook("prompt", { ...b, prompt: "change the scheduler rate limit default" }, { env }), "");
-    for (const value of ["0", "", "true-ish?", "no"])
+    for (const value of ["0", "false", "no", "off", " OFF "])
       assert.equal(new hooks.Config({ env: { ...t.env, ALEXEIN_RECALL_EVERY_PROMPT: value } }).recallEvery, false, value);
+    const unset = without(t.env, ...Object.keys(FLAGS));
+    for (const value of [undefined, "", "1", "yes"]) {
+      const config = new hooks.Config({ env: value === undefined ? unset : { ...unset, ALEXEIN_RECALL_EVERY_PROMPT: value } });
+      assert.equal(config.recallEvery, true, String(value));
+      assert.equal(config.askCatch, true, String(value));
+    }
+    assert.equal(new hooks.Config({ env: unset }).recallEdit, false);
+    assert.equal(new hooks.Config({ env: { ...unset, ALEXEIN_RECALL_BEFORE_EDIT: "1" } }).recallEdit, true);
   });
 
   it("leaves the first prompt as it was", async () => {
@@ -385,8 +394,8 @@ describe("ask catch", () => {
     assert.equal(JSON.parse(out).decision, "block");
   });
 
-  it("is off by default", async () => {
-    const env = without(t.env, ...Object.keys(FLAGS));
+  it("is off with the flag at 0", async () => {
+    const env = { ...t.env, ALEXEIN_ASK_CATCH: "0" };
     await t.runHook("prompt", { ...b, prompt: TASK }, { env, net: network(offline()) });
     assert.equal(await t.runHook("stop", { ...b, last_assistant_message: ASKS }, { env }), "");
   });
