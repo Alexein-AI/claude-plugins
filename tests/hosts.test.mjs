@@ -7,14 +7,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { base, hooks, KEY, network, respond, SEARCH, withEnv } from "./helpers.mjs";
+import { base, FLAGS_OFF, hooks, KEY, network, respond, SEARCH, withEnv } from "./helpers.mjs";
 
 const QUESTION = "How did we set up the billing ledger again?";
 
 let t;
 beforeEach(() => {
   t = base();
-  t.env = { ALEXEIN_API_KEY: KEY, ALEXEIN_API_URL: "https://api.example.test", HOME: t.tmp };
+  t.env = { ALEXEIN_API_KEY: KEY, ALEXEIN_API_URL: "https://api.example.test", HOME: t.tmp, ...FLAGS_OFF };
   /** One hook as `host` runs it; its stdout, trimmed. */
   t.runAs = async (host, action, payload = {}, net = t.refuse, env = {}) =>
     (await t.main(["run", host, action, t.data], payload, { net, env: { ...t.env, ...env } })).trim();
