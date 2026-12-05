@@ -3,8 +3,8 @@ description: "How to use Alexein, this person's long-term memory, through its me
 ---
 
 Alexein is this person's own memory, shared by every app they connected: what they and the people they work with
-said, decided and did, in mail, chat, code, documents and earlier sessions with you. The memory tools are this
-plugin's `memory_*` tools.
+said, decided and did, in mail, chat, code, documents and earlier sessions with you. The memory tools are
+Alexein's `memory_*` tools.
 
 ## Search before you answer, ask or guess
 
