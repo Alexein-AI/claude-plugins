@@ -1,7 +1,7 @@
 {
   "name": "alexein",
   "description": "Connects Claude Code to your Alexein memory, so it can search what you have told it and save what it learns. Signs in once, through your browser, for the memory tools and the hooks alike. It also brings what memory holds into each new session and saves your sessions to memory.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": {
     "name": "Alexein",
     "email": "zainali@alexein.ai",
@@ -23,7 +23,7 @@
     "api_key": {
       "type": "string",
       "title": "Alexein API key (optional)",
-      "description": "Optional. A personal key from My memory > Personal keys in the Alexein app; Read and write to save sessions. Without one, the plugin signs in through your browser the first time (or with /alexein:sign-in), which does the same. Signed in or with a key, each session's first message is looked up in your memory (one retrieval per session) and your sessions are saved to it.",
+      "description": "Optional. A personal key from My memory > Personal keys in the Alexein app; Read and write to save sessions. Without one, the plugin signs in through your browser the first time (or with /alexein:sign-in), which does the same. Signed in or with a key, your messages and the files Claude edits are looked up in your memory as the session goes on, and your sessions are saved to it.",
       "sensitive": true,
       "required": false
     },

@@ -15,6 +15,9 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const PLUGIN = path.join(ROOT, "plugins", "alexein");
 export const SCRIPT = path.join(PLUGIN, "scripts", "alexein_hooks.mjs");
 export const KEY = "tm_testkey_0123456789abcdef";
+// The pushed-recall flags are on by default; the tests of everything else run with them off, so
+// each hook does only its own part (push.test.mjs turns them on).
+export const FLAGS_OFF = { ALEXEIN_RECALL_EVERY_PROMPT: "0", ALEXEIN_RECALL_BEFORE_EDIT: "0", ALEXEIN_ASK_CATCH: "0" };
 
 export const SEARCH = {
   query: "q",
@@ -107,6 +110,7 @@ export function base() {
     CLAUDE_PLUGIN_OPTION_API_KEY: KEY,
     CLAUDE_PLUGIN_OPTION_CAPTURE: "true",
     CLAUDE_PLUGIN_OPTION_API_URL: "https://api.example.test",
+    ...FLAGS_OFF,
   };
   const saved = { ...hooks.io };
   t.refuse = async () => {

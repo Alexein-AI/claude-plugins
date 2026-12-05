@@ -1,5 +1,5 @@
 ---
-description: "Resume Alexein for Claude Code after /alexein:pause: sessions are recorded and sent to memory again, and memory is looked up for each session's first message."
+description: "Resume Alexein for Claude Code after /alexein:pause: sessions are recorded and sent to memory again, and memory is looked up as each session goes on."
 disable-model-invocation: true
 allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs" resume *)
 ---

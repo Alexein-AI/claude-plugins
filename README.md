@@ -80,8 +80,15 @@ to. They use the same sign-in as the memory tools:
 Signed in, or with an API key:
 
 - **Recall.** The first message of each session (when it is at least 20 characters) is looked up in your memory,
-  and the best matches are added to the session as context. This is one search per session, and it counts as
-  one retrieval on your plan. Later messages are not looked up; Claude can still search with the memory tools.
+  and the best matches are added to the session as context. Then, as the session goes on:
+  - a later message that turns to a new topic is looked up too;
+  - before Claude first edits a file in a session, memory is searched for that file: the search names the file
+    and up to six names from the edit, such as functions and settings, never the file's contents;
+  - a reply that ends by asking you something memory may hold is sent back once, so Claude looks first.
+
+  Each of these adds only what bears on what was asked, at most about 600 tokens, waits at most 2.5 seconds, and
+  counts as one retrieval on your plan. To turn one off, set its environment variable to `0`:
+  `ALEXEIN_RECALL_EVERY_PROMPT`, `ALEXEIN_RECALL_BEFORE_EDIT` or `ALEXEIN_ASK_CATCH`.
 - **Saving sessions.** What you ask and Claude Code's final replies are saved to your memory, together with the
   names of the files it changed and the commands it ran, and whether each one failed. File contents and command
   output are never saved. An exchange answered from your memory, with nothing changed or run, is not saved, so
@@ -104,6 +111,10 @@ Without the dialog (a script, a remote machine), pass the key when you install, 
 memory tools and the hooks use a key only once Alexein says it is a personal key: a project's key (the one your own
 app uses) would save your sessions to an app user of that project, so it is not used, and `/alexein:status` says
 so.
+
+A skill, `memory`, tells Claude how to use your memory: when to search before answering, asking or choosing a
+default, which tool reads what, and what to save as it goes. Claude loads it whenever a task touches you or your
+work; `/alexein:memory` loads it by hand.
 
 Commands:
 
@@ -153,13 +164,9 @@ work there as the slash commands do here.
 `make test` runs the tests (Node.js alone; nothing beyond this computer is reached: the sign-in's and the memory
 tools' tests run stand-ins on `127.0.0.1`). `make check` also runs `claude plugin validate`.
 
-Three behaviours are off unless their environment variable is `1`, while they are measured:
-`ALEXEIN_RECALL_EVERY_PROMPT` (a later message on a new topic is looked up too), `ALEXEIN_RECALL_BEFORE_EDIT` (the
-first edit of a file in a session brings what memory holds about it: the search sent to your memory names the file
-and up to six names from the edit, such as functions and settings, never the file's contents) and
-`ALEXEIN_ASK_CATCH` (a reply that ends by asking you something memory may hold is sent back once to look first; not
-in Cursor, which would take the reply as your own message). Each adds only what bears on what was asked, at most
-about 600 tokens, and each lookup waits at most 2.5 seconds. `ALEXEIN_SIGN_IN=0` keeps the browser sign-in from
+The three recall behaviours under **Recall** are on unless their environment variable is `0` (`false`, `no` and
+`off` work too): `ALEXEIN_RECALL_EVERY_PROMPT`, `ALEXEIN_RECALL_BEFORE_EDIT` and `ALEXEIN_ASK_CATCH`. The check
+before asking never runs in Cursor, which would take the reply as your own message. `ALEXEIN_SIGN_IN=0` keeps the browser sign-in from
 opening on its own; `ALEXEIN_CONSOLE_URL` points it at another Alexein app (`http://localhost:3003` beside a local API). To try the hooks against a local Alexein, set **Alexein API address** to
 `http://localhost:8210`, where a local Alexein's API listens (plain `http` is used only for `localhost`).
 
