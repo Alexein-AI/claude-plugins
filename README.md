@@ -79,6 +79,9 @@ to. They use the same sign-in as the memory tools:
 
 Signed in, or with an API key:
 
+- **Profile.** Each session starts with what your memory always holds about you: how you asked to be helped,
+  how you write, what you taught an assistant, and what is true now, up to about 2,000 tokens. It waits at most
+  2 seconds, and it is free on every plan. `ALEXEIN_SESSION_PROFILE=0` turns it off.
 - **Recall.** The first message of each session (when it is at least 20 characters) is looked up in your memory,
   and the best matches are added to the session as context. Then, as the session goes on:
   - a later message that turns to a new topic is looked up too;
@@ -164,8 +167,8 @@ work there as the slash commands do here.
 `make test` runs the tests (Node.js alone; nothing beyond this computer is reached: the sign-in's and the memory
 tools' tests run stand-ins on `127.0.0.1`). `make check` also runs `claude plugin validate`.
 
-The recall behaviours under **Recall** are set in the environment: `ALEXEIN_RECALL_EVERY_PROMPT` and
-`ALEXEIN_ASK_CATCH` are on unless `0` (`false`, `no` and `off` work too), and `ALEXEIN_RECALL_BEFORE_EDIT` is off
+The recall behaviours under **Recall** and **Profile** are set in the environment: `ALEXEIN_RECALL_EVERY_PROMPT`,
+`ALEXEIN_ASK_CATCH` and `ALEXEIN_SESSION_PROFILE` are on unless `0` (`false`, `no` and `off` work too), and `ALEXEIN_RECALL_BEFORE_EDIT` is off
 unless `1`. The check
 before asking never runs in Cursor, which would take the reply as your own message. `ALEXEIN_SIGN_IN=0` keeps the browser sign-in from
 opening on its own; `ALEXEIN_CONSOLE_URL` points it at another Alexein app (`http://localhost:3003` beside a local API). To try the hooks against a local Alexein, set **Alexein API address** to
