@@ -65,6 +65,50 @@ const flagged = () => {
   t.env = { ...t.env, ...FLAGS };
 };
 
+describe("session profile", () => {
+  const PROFILE = "How they asked to be helped:\n- Keep pull requests under 400 lines.\n\nTheir writing:\n- On Slack: short, lowercase.";
+  const on = () => ({ ...t.env, ALEXEIN_SESSION_PROFILE: "1" });
+  const start = { session_id: "s1", source: "startup" };
+
+  it("starts the session with the profile at about 2,000 tokens, after the lines", async () => {
+    const net = network(respond(200, { text: PROFILE, lines: [], updating: false }));
+    const out = await t.runHook("session-start", start, { env: on(), net });
+    assert.equal(out.trim(), hooks.LINES + "\n\n" + hooks.PROFILE_HEAD + "\n" + PROFILE);
+    assert.equal(net.requests.length, 1);
+    assert.ok(net.requests[0].url.endsWith("/v2/memory/profile"));
+    assert.deepEqual(net.requests[0].body, { max_tokens: hooks.PROFILE_TOKENS });
+    assert.equal(net.requests[0].headers["x-alexein-user"], "me");
+  });
+
+  it("stays within what the agent shows of a hook, cut at a line", async () => {
+    const long = Array.from({ length: 400 }, (_, i) => `- Line ${i} of what memory holds about them.`).join("\n");
+    const net = network(respond(200, { text: "What is true now:\n" + long }));
+    const out = (await t.runHook("session-start", start, { env: on(), net })).trim();
+    assert.ok(out.length <= hooks.HOOK_CHARS, `${out.length}`);
+    assert.match(out.split("\n").at(-1), /^- Line \d+ of what memory holds about them\.$/);
+  });
+
+  it("gives the lines alone when the profile is empty, refused or slow", async () => {
+    for (const answer of [respond(200, { text: "" }), respond(500, {}), offline, late(5000, respond(200, { text: PROFILE }))]) {
+      const out = await t.runHook("session-start", start, { env: on(), net: network(answer) });
+      assert.equal(out.trim(), hooks.LINES);
+    }
+  });
+
+  it("asks nothing while paused, or turned off", async () => {
+    fs.mkdirSync(t.data, { recursive: true });
+    assert.equal((await t.runHook("session-start", start, { env: { ...on(), ALEXEIN_SESSION_PROFILE: "0" } })).trim(), hooks.LINES);
+    fs.writeFileSync(path.join(t.data, "paused"), "");
+    assert.equal((await t.runHook("session-start", start, { env: on() })).trim(), hooks.LINES);
+  });
+
+  it("gives Cursor the profile alone: its rule carries the lines", async () => {
+    const net = network(respond(200, { text: PROFILE }));
+    const out = await t.runHost("cursor", "session-start", { conversation_id: "k1" }, { ...HOST_ENV, ALEXEIN_SESSION_PROFILE: "1" }, net);
+    assert.deepEqual(JSON.parse(out), { additional_context: hooks.PROFILE_HEAD + "\n" + PROFILE });
+  });
+});
+
 describe("every prompt", () => {
   beforeEach(flagged);
   const b = { session_id: "s1", cwd: "/work/kiln" };
@@ -721,7 +765,7 @@ describe("sign-in", () => {
     assert.match(await t.command("status"), /the signed-in key was revoked/);
     await t.runHook("session-start", { session_id: "s2", source: "startup" });
     assert.deepEqual(t.helpers, ["sign-in-helper"]);
-    const byHand = { ...t.env, CLAUDE_PLUGIN_OPTION_API_KEY: "tm_byhand_0123456789abcdef" };
+    const byHand = { ...t.env, CLAUDE_PLUGIN_OPTION_API_KEY: "tm_byhand_0123456789abcdef", ALEXEIN_SESSION_PROFILE: "0" };
     fs.rmSync(path.join(t.data, "sign-in.json"));
     await t.runHook("session-start", { session_id: "s3", source: "startup" }, { env: byHand });
     assert.deepEqual(t.helpers, ["sign-in-helper"]);
