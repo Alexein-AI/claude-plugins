@@ -17,7 +17,12 @@ export const SCRIPT = path.join(PLUGIN, "scripts", "alexein_hooks.mjs");
 export const KEY = "tm_testkey_0123456789abcdef";
 // The pushed-recall flags are on by default; the tests of everything else run with them off, so
 // each hook does only its own part (push.test.mjs turns them on).
-export const FLAGS_OFF = { ALEXEIN_RECALL_EVERY_PROMPT: "0", ALEXEIN_RECALL_BEFORE_EDIT: "0", ALEXEIN_ASK_CATCH: "0" };
+export const FLAGS_OFF = {
+  ALEXEIN_RECALL_EVERY_PROMPT: "0",
+  ALEXEIN_RECALL_BEFORE_EDIT: "0",
+  ALEXEIN_ASK_CATCH: "0",
+  ALEXEIN_SESSION_PROFILE: "0",
+};
 
 export const SEARCH = {
   query: "q",
