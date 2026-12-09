@@ -791,6 +791,65 @@ describe("sign-in", () => {
     assert.deepEqual(t.helpers, ["sign-in-helper"]);
   });
 
+  /** The person on another computer: opens the address, selects Allow, reads the code the card shows. */
+  const cardCode = async (said) => {
+    const address = said.match(/https?:\/\/\S+\/desktop\/sign-in\?\S+/)[0];
+    const shown = await fetch(address, { redirect: "manual" });
+    return new URL(shown.headers.get("location")).searchParams.get("code");
+  };
+  const real = (url, init) => fetch(url, init);
+
+  it("with no browser here, gives the address to open elsewhere and takes the code back", async () => {
+    const c = await stand();
+    t.env.SSH_CONNECTION = "10.0.0.2 50000 10.0.0.1 22";
+    const said = await t.command("sign-in");
+    assert.deepEqual(t.helpers, []);
+    assert.match(said, /No browser can open here/);
+    assert.match(said, /echo <the code> \| node "[^"]+alexein_hooks\.mjs" sign-in-code "/);
+    const pending = path.join(t.data, "sign-in-paste.json");
+    assert.equal(fs.statSync(pending).mode & 0o777, 0o600);
+    const verifier = read(pending).verifier;
+    assert.ok(!said.includes(verifier));
+    const code = await cardCode(said);
+    assert.equal(c.asked.redirect_uri, hooks.PASTE_URI);
+    assert.equal(c.asked.client, "claude-code");
+    assert.equal(c.asked.code_challenge, createHash("sha256").update(verifier).digest("base64url"));
+
+    const done = await t.main(["sign-in-code", t.data], { code: ` ${code}\n` }, { net: real });
+    assert.match(done, /Signed in to Alexein/);
+    assert.deepEqual(c.exchanged, { code, code_verifier: verifier, redirect_uri: hooks.PASTE_URI, client: "claude-code" });
+    assert.equal(fs.statSync(path.join(t.data, "signed-in.json")).mode & 0o777, 0o600);
+    assert.ok(!fs.existsSync(pending));
+    assert.deepEqual(new hooks.Config({ env: t.env }).key, MINTED);
+    assert.equal(read(path.join(t.data, "sign-in.json")).result, "signed in");
+    assert.match(await t.main(["sign-in-code", t.data], { code }), /No sign-in is waiting/);
+  });
+
+  it("keeps a paste sign-in open after a code it refuses, and closes it once expired", async () => {
+    await stand();
+    t.env.SSH_CONNECTION = "10.0.0.2 50000 10.0.0.1 22";
+    const said = await t.command("sign-in");
+    const code = await cardCode(said);
+    assert.match(await t.main(["sign-in-code", t.data], { code: "not-a-code" }), /not the code/);
+    const other = randomBytes(32).toString("base64url");
+    assert.match(await t.main(["sign-in-code", t.data], { code: other }, { net: real }), /did not accept the code/);
+    assert.ok(!fs.existsSync(path.join(t.data, "signed-in.json")));
+    assert.match(await t.main(["sign-in-code", t.data], {}, { raw: code, net: real }), /Signed in/);
+
+    await t.command("sign-in");
+    const pending = path.join(t.data, "sign-in-paste.json");
+    fs.writeFileSync(pending, JSON.stringify({ ...read(pending), expires_at: "2020-01-01T00:00:00Z" }));
+    assert.match(await t.main(["sign-in-code", t.data], { code }), /No sign-in is waiting/);
+    assert.ok(!fs.existsSync(pending));
+  });
+
+  it("tells OpenClaw's owner to give the code with /alexein code", async () => {
+    await stand();
+    const said = await t.main(["run", "openclaw", "sign-in", t.data], {}, { env: { ...t.env, SSH_CONNECTION: "1 2 3 4" } });
+    assert.match(said, /`\/alexein code <the code>`/);
+    assert.match(said, /client=openclaw/);
+  });
+
   it("finds the console beside the API", () => {
     const url = (env) => hooks.consoleUrl(new hooks.Config({ env }));
     assert.equal(url({}), "https://memory.alexein.ai");
