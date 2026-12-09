@@ -290,6 +290,17 @@ describe("before an edit", () => {
     assert.match(JSON.parse(out).additionalContext, /default is 50/);
   });
 
+  it("gives OpenCode it from the hook before the edit, for its plugin to hold the edit back with", async () => {
+    const env = { ...HOST_ENV, ...FLAGS };
+    const edit = { ...EDIT, session_id: "o1" };
+    const out = JSON.parse(await t.runHost("opencode", "pre-tool", edit, env, network(respond(200, RATE))));
+    assert.deepEqual(Object.keys(out), ["additionalContext"]);
+    assert.ok(out.additionalContext.startsWith(hooks.EDIT_HEAD.replace("{path}", "src/scheduler/rateLimit.ts")));
+    assert.match(out.additionalContext, /default is 50 since November/);
+    assert.equal(await t.runHost("opencode", "pre-tool", edit, env), ""); // the same file again: no search
+    assert.equal(await t.runHost("opencode", "tool", edit, env), ""); // and nothing again with its result
+  });
+
   it("gives Antigravity it at its next model call", async () => {
     const env = { ...HOST_ENV, ...FLAGS };
     const a = { conversationId: "a1", workspacePaths: ["/work/kiln"] };
