@@ -683,6 +683,11 @@ describe("sign-in", () => {
     assert.equal(hooks.accountOf({}), "");
   });
 
+  it("keeps the console's names as printable text: no control, direction or zero-width characters", () => {
+    assert.equal(hooks.printable("ana\u202e@moc.elpmaxe\u200b\n\u0007x", 120), "ana@moc.elpmaxex");
+    assert.equal(hooks.printable("a".repeat(200), 120).length, 120);
+  });
+
   it("names each agent", async () => {
     for (const host of ["cursor", "copilot", "antigravity", "codex"]) {
       const c = await stand();
