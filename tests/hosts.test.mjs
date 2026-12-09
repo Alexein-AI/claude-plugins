@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { base, FLAGS_OFF, hooks, KEY, network, respond, SEARCH, withEnv } from "./helpers.mjs";
+import { base, FLAGS_OFF, hooks, KEY, network, PLUGIN, respond, SEARCH, withEnv } from "./helpers.mjs";
 
 const QUESTION = "How did we set up the billing ledger again?";
 
@@ -149,6 +149,45 @@ describe("codex", () => {
     await t.runAs("codex", "tool", { ...b, tool_name: "apply_patch", tool_input: { command: patch } });
     await t.runAs("codex", "stop", { ...b, last_assistant_message: "Done." });
     assert.equal(t.state("x1").exchanges[0].work, "Files changed: src/ledger.py, tests/test_ledger.py.");
+  });
+
+  // Installed as a Codex plugin, the folder is read through its portable manifest: mcp.json for the memory tools and
+  // hooks/codex.json for the hooks, each run as the codex host. The events are the ones `@alexein/cli connect` writes
+  // into ~/.codex/hooks.json (sdk integrations/cli-js/src/connect.ts CODEX_EVENTS).
+  it("is a Codex plugin too: its manifest, memory tools and hooks run as codex", () => {
+    const read = (...parts) => JSON.parse(fs.readFileSync(path.join(PLUGIN, ...parts), "utf8"));
+    const manifest = read("plugin.json");
+    assert.equal(manifest.name, "alexein");
+    assert.equal(manifest.version, hooks.VERSION);
+    assert.equal(manifest.extensions["com.openai"].hooks, "./hooks/codex.json");
+    assert.deepEqual(read("mcp.json").mcpServers["alexein-ai"], {
+      type: "stdio",
+      command: "node",
+      args: ["${PLUGIN_ROOT}/scripts/alexein_hooks.mjs", "run", "codex", "mcp"],
+    });
+    const events = [
+      ["SessionStart", "session-start", "startup|resume|clear|compact", 10],
+      ["UserPromptSubmit", "prompt", undefined, 10],
+      ["PostToolUse", "tool", undefined, 10],
+      ["Stop", "stop", undefined, 10],
+      ["PreCompact", "flush", undefined, 10],
+      ["SessionEnd", "flush", undefined, 2],
+    ];
+    const codex = read("hooks", "codex.json").hooks;
+    assert.deepEqual(Object.keys(codex), events.map(([event]) => event));
+    for (const [event, action, matcher, timeout] of events)
+      assert.deepEqual(codex[event], [
+        {
+          ...(matcher ? { matcher } : {}),
+          hooks: [
+            {
+              type: "command",
+              command: `node "\${PLUGIN_ROOT}/scripts/alexein_hooks.mjs" run codex ${action}`,
+              timeout,
+            },
+          ],
+        },
+      ]);
   });
 });
 
