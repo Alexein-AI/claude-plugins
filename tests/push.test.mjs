@@ -13,7 +13,7 @@ import http from "node:http";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { base, hooks, KEY, late, network, offline, PLUGIN, read, respond, SCRIPT, SEARCH, sleep } from "./helpers.mjs";
+import { base, hooks, KEY, late, network, offline, PLUGIN, read, respond, SCRIPT, SEARCH, sleep, withEnv } from "./helpers.mjs";
 
 const LEDGER = "How did we set up the billing ledger again?";
 const FLAGS = Object.fromEntries(hooks.FLAGS.map((name) => [name, "1"]));
@@ -812,9 +812,27 @@ describe("sign-in", () => {
 
   it("has the skills run the commands", () => {
     for (const name of ["sign-in", "status", "pause", "resume"]) {
-      const text = fs.readFileSync(path.join(PLUGIN, "skills", name, "SKILL.md"), "utf8");
+      const folder = path.join(PLUGIN, "skills", name);
+      const text = fs.readFileSync(path.join(folder, "SKILL.md"), "utf8");
       assert.ok(text.includes(`node "\${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs" ${name} "\${CLAUDE_PLUGIN_DATA}"`), name);
+      assert.ok(text.includes(`allowed-tools: Bash(node "\${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs" ${name} *)`), name);
       assert.match(text, /disable-model-invocation: true/);
+      // Codex fills in no path: its line names the script from the skill's own folder.
+      const codex = `node "<skill folder>/../../scripts/alexein_hooks.mjs" run codex ${name}`;
+      assert.ok(text.includes(codex), name);
+      assert.equal(path.resolve(folder, "../../scripts/alexein_hooks.mjs"), SCRIPT);
+    }
+  });
+
+  it("says so, and fails, when a command cannot use its folder", async () => {
+    // Codex's sandbox keeps its shell out of ~/.alexein: the person is told, not told it worked.
+    fs.writeFileSync(path.join(t.tmp, "a-file"), "");
+    const data = path.join(t.tmp, "a-file", "data");
+    for (const [action, said] of [["pause", /^Alexein could not pause: /], ["status", /^Alexein could not read its state: /]]) {
+      const out = [];
+      const code = await withEnv(t.env, () => hooks.main(["node", SCRIPT, action, data], { print: (line) => out.push(line) }));
+      assert.equal(code, 1);
+      assert.match(out.join("\n"), said);
     }
   });
 });

@@ -150,16 +150,18 @@ one):
 | GitHub Copilot (CLI and VS Code) | [copilot-plugin](https://github.com/Alexein-AI/copilot-plugin), `com.github.copilot/hooks/hooks.json` | session start | with the first tool result (its prompt hook can't add context) | reply from its transcript |
 | Cursor | [cursor-plugin](https://github.com/Alexein-AI/cursor-plugin), `hooks/hooks.json` | an always-on rule | with the first tool result | reply from `afterAgentResponse` |
 | Antigravity | [antigravity-plugin](https://github.com/Alexein-AI/antigravity-plugin), `hooks.json` | `rules/AGENTS.md` | `PreInvocation` | reply from its transcript; no session end, so the rest goes at a later session start |
-| Codex | this repository: `codex plugin marketplace add Alexein-AI/claude-plugins`, then `codex plugin add alexein@alexein`. Codex reads `plugins/alexein/plugin.json`, its `mcp.json` and `hooks/codex.json`; trust the hooks once in `/hooks`. Or `npx @alexein/cli connect` adds the same hooks and the memory tools, on one sign-in | session start | yes | `last_assistant_message` |
+| Codex | this repository: `codex plugin marketplace add Alexein-AI/claude-plugins`, then `codex plugin add alexein@alexein`. Codex reads `plugins/alexein/plugin.json`, its `mcp.json` and `hooks/codex.json`; trust the hooks once in `/hooks`. Its skills run the commands in Codex's shell, which its sandbox keeps out of `~/.alexein`: they ask to run outside it. Or `npx @alexein/cli connect` adds the same hooks and the memory tools, on one sign-in | session start | yes | `last_assistant_message` |
+| Grok Build (terminal) | this repository, as Claude Code's plugin: `grok plugin install --trust Alexein-AI/claude-plugins#plugins/alexein`. It runs `hooks/hooks.json`, `.mcp.json` and the skills as they are, and the script tells it from Claude Code by `GROK_SESSION_ID` | the memory tools' own instructions (its session start adds nothing) | with the first tool result (its prompt hook can't add context) | reply from its `Stop` |
 | Gemini CLI | none yet (an extension can carry hooks) | session start | yes | `AfterAgent` |
 | OpenCode | [opencode-plugin](https://github.com/Alexein-AI/opencode-plugin) (`@alexein/opencode`), its `prompt`, `context` and tool hooks | session start, as system context | yes | the reply from its event stream, at `experimental.idle` |
 | OpenClaw | [openclaw-plugin](https://github.com/Alexein-AI/openclaw-plugin) (`@alexein/openclaw`), the memory slot | session start, as system context | `before_prompt_build`, on the owner's own turns only | `before_agent_finalize` |
 
 Outside Claude Code there are no plugin options: the key is `ALEXEIN_API_KEY` (or `api_key` in
 `~/.config/alexein/hooks.json`), used only if it is a personal key, with `ALEXEIN_CAPTURE=false` to keep recall only and `ALEXEIN_API_URL` for a
-self-hosted API. Without a key, Copilot, Cursor, Antigravity, Codex, OpenCode and OpenClaw sign in through the browser as Claude Code does
+self-hosted API. Without a key, Copilot, Cursor, Antigravity, Codex, Grok Build, OpenCode and OpenClaw sign in through the browser as Claude Code does
 (`run <host> sign-in` opens it on demand); until then only the note on how to use the memory tools is added. Each agent keeps its state in
-its plugin data folder where it has one, or `~/.alexein/hooks/<host>/`; `run <host> pause | resume | status`
+its plugin data folder where it has one, or `~/.alexein/hooks/<host>/` (Codex always, so its plugin and what
+`@alexein/cli connect` wrote share one sign-in); `run <host> pause | resume | status`
 work there as the slash commands do here.
 
 ## Development

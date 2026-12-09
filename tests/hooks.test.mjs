@@ -620,7 +620,9 @@ describe("manifest", () => {
   it("runs the memory tools through the script, with the options", () => {
     const server = read(path.join(PLUGIN, ".mcp.json")).mcpServers.alexein;
     assert.equal(server.command, "node");
-    assert.deepEqual(server.args, ["${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs", "mcp"]);
+    // The data folder as its argument too: Claude Code also names it in the server's environment,
+    // Grok Build only here.
+    assert.deepEqual(server.args, ["${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs", "mcp", "${CLAUDE_PLUGIN_DATA}"]);
     assert.deepEqual(server.env, {
       CLAUDE_PLUGIN_OPTION_API_KEY: "${user_config.api_key}",
       CLAUDE_PLUGIN_OPTION_API_URL: "${user_config.api_url}",

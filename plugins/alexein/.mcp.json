@@ -4,7 +4,8 @@
       "command": "node",
       "args": [
         "${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs",
-        "mcp"
+        "mcp",
+        "${CLAUDE_PLUGIN_DATA}"
       ],
       "env": {
         "CLAUDE_PLUGIN_OPTION_API_KEY": "${user_config.api_key}",
