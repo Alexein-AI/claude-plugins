@@ -630,6 +630,22 @@ describe("manifest", () => {
     });
   });
 
+  it("takes no folder its agent left unfilled, and uses the one the environment names", async () => {
+    // An agent that does not know ${CLAUDE_PLUGIN_DATA} passes it as it is (Claude Code warns, and goes on).
+    const here = process.cwd();
+    process.chdir(t.tmp);
+    try {
+      for (const given of ["${CLAUDE_PLUGIN_DATA}", ""]) {
+        assert.match(await t.main(["pause", given]), /paused/);
+        assert.ok(fs.existsSync(path.join(t.data, "paused")), given);
+        fs.rmSync(path.join(t.data, "paused"));
+      }
+      assert.ok(!fs.existsSync(path.join(t.tmp, "${CLAUDE_PLUGIN_DATA}")));
+    } finally {
+      process.chdir(here);
+    }
+  });
+
   it("declares the options and one version", () => {
     const manifest = read(path.join(PLUGIN, ".claude-plugin", "plugin.json"));
     const options = manifest.userConfig;
