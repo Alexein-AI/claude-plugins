@@ -47,7 +47,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const VERSION = "0.3.4";
+export const VERSION = "0.3.5";
 export const DEFAULT_API = "https://api.alexein.ai";
 // A personal key reaches its member's own memory under this app user name (the console's
 // "X-Alexein-User: me").
