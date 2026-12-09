@@ -221,6 +221,38 @@ describe("antigravity", () => {
   });
 });
 
+describe("opencode and openclaw", () => {
+  // Their plugins run the script from in-process hooks: Claude Code's fields in, { additionalContext } out.
+  for (const host of ["opencode", "openclaw"]) {
+    it(`${host}: gives the lines at session start, and the first search with the prompt`, async () => {
+      assert.deepEqual(JSON.parse(await t.runAs(host, "session-start", { session_id: "o1" })), {
+        additionalContext: hooks.LINES,
+      });
+      const net = network(respond(200, SEARCH));
+      const out = JSON.parse(await t.runAs(host, "prompt", { session_id: "o1", cwd: "/work/billing", prompt: QUESTION }, net));
+      assert.match(out.additionalContext, /Prefers tabs over spaces\./);
+      assert.equal(net.requests[0].headers["user-agent"], `alexein-${host}/${hooks.VERSION}`);
+    });
+
+    it(`${host}: records the exchange from the stop's reply, and sends a check back as Claude Code's block`, async () => {
+      const b = { session_id: "o2", cwd: "/work/billing" };
+      await t.runAs(host, "prompt", { ...b, prompt: "short" });
+      await t.runAs(host, "tool", { ...b, tool_name: "Bash", tool_input: { command: "npm test" } });
+      await t.runAs(host, "stop", { ...b, last_assistant_message: "All green." });
+      const exchange = t.state("o2").exchanges[0];
+      assert.equal(exchange.assistant, "All green.");
+      assert.equal(exchange.work, "Commands run: `npm test`.");
+      assert.equal(hooks.render(hooks.HOSTS[host], "stop", "look first"), JSON.stringify({ decision: "block", reason: "look first" }));
+    });
+
+    it(`${host}: signs in through the browser, and its memory tools run on the same key`, () => {
+      assert.equal(hooks.HOSTS[host].client, host);
+      assert.equal(hooks.HOSTS[host].tools, true);
+      assert.ok(new hooks.Config({ env: {}, host }).data.endsWith(path.join(".alexein", "hooks", host)));
+    });
+  }
+});
+
 describe("settings", () => {
   it("takes the key from the settings file", async () => {
     const file = path.join(t.tmp, ".config", "alexein", "hooks.json");

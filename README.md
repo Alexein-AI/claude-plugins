@@ -152,12 +152,12 @@ one):
 | Antigravity | [antigravity-plugin](https://github.com/Alexein-AI/antigravity-plugin), `hooks.json` | `rules/AGENTS.md` | `PreInvocation` | reply from its transcript; no session end, so the rest goes at a later session start |
 | Codex | none: `npx @alexein/cli connect` adds the hooks and the memory tools, on one sign-in | session start | yes | `last_assistant_message` |
 | Gemini CLI | none yet (an extension can carry hooks) | session start | yes | `AfterAgent` |
-| OpenCode | none yet: `npx @alexein/cli connect` adds the memory tools, with their own sign-in | the memory tools' instructions | no | no |
-| OpenClaw | none yet: `npx @alexein/cli connect` adds the memory tools, with their own sign-in | the memory tools' instructions | no | no |
+| OpenCode | [opencode-plugin](https://github.com/Alexein-AI/opencode-plugin) (`@alexein/opencode`), its `prompt`, `context` and tool hooks | session start, as system context | yes | the reply from its event stream, at `experimental.idle` |
+| OpenClaw | [openclaw-plugin](https://github.com/Alexein-AI/openclaw-plugin) (`@alexein/openclaw`), the memory slot | session start, as system context | `before_prompt_build`, on the owner's own turns only | `before_agent_finalize` |
 
 Outside Claude Code there are no plugin options: the key is `ALEXEIN_API_KEY` (or `api_key` in
 `~/.config/alexein/hooks.json`), used only if it is a personal key, with `ALEXEIN_CAPTURE=false` to keep recall only and `ALEXEIN_API_URL` for a
-self-hosted API. Without a key, Copilot, Cursor and Antigravity sign in through the browser as Claude Code does
+self-hosted API. Without a key, Copilot, Cursor, Antigravity, OpenCode and OpenClaw sign in through the browser as Claude Code does
 (`run <host> sign-in` opens it on demand); until then only the note on how to use the memory tools is added. Each agent keeps its state in
 its plugin data folder where it has one, or `~/.alexein/hooks/<host>/`; `run <host> pause | resume | status`
 work there as the slash commands do here.
