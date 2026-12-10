@@ -75,7 +75,8 @@ to. They use the same sign-in as the memory tools:
   you can revoke it; it is kept in the plugin's data folder, readable only by you. Sessions started by scripts
   (`claude -p`), in CI or over SSH never open a browser: there `/alexein:sign-in` prints an address to open in a
   browser on any computer, and the page then shows a code to give back with the command it prints, within 10
-  minutes of selecting **Allow** and 30 minutes of the address. Once signed in, `/alexein:status` names the account.
+  minutes of selecting **Allow** and 30 minutes of the address; a key made that way is labelled **Claude Code · signed
+  in with a code**. Once signed in, `/alexein:status` names the account.
   With a self-hosted **Alexein API address**, it opens only
   once `ALEXEIN_CONSOLE_URL` names that Alexein's app; otherwise set a personal key from it.
 - Until then, at the start of every session the hooks add only a short note on how to use the memory tools, and
@@ -140,7 +141,7 @@ error for each. What they keep on your computer is in Claude Code's data folder 
 
 The tools are listed at [docs.alexein.ai/mcp/tools](https://docs.alexein.ai/mcp/tools). Everything Claude Code saves can be
 seen and erased in the Alexein app, under **My memory**. To disconnect, revoke the
-plugin's key (**Claude Code · your computer's name**) under **My memory › Personal keys** in the app, or uninstall the plugin.
+plugin's key (**Claude Code · your computer's name**, or **Claude Code · signed in with a code**) under **My memory › Personal keys** in the app, or uninstall the plugin.
 
 ## The same hooks in other agents
 
@@ -165,7 +166,8 @@ Outside Claude Code there are no plugin options: the key is `ALEXEIN_API_KEY` (o
 self-hosted API. Without a key, Copilot, Grok Build, Antigravity, Codex, Grok Build terminal, OpenCode and OpenClaw sign in through the browser as Claude Code does
 (on demand: `/alexein:sign-in` in Grok Build terminal, `/alexein-sign-in` in OpenCode, `/alexein sign-in` in OpenClaw, and
 `run <host> sign-in` elsewhere; OpenClaw's always prints the address, as its Gateway is used from chat apps, and takes
-the code with `/alexein code <the code>`); until then only the note on how to use the memory tools is added. Each agent keeps its state in
+the code with `/alexein code <the code>`). A key made in the browser is labelled **<agent> · your computer's name**, and
+one made with a code **<agent> · signed in with a code** (OpenClaw's always). Until then only the note on how to use the memory tools is added. Each agent keeps its state in
 its plugin data folder where it has one, or `~/.alexein/hooks/<host>/` (Codex always, so its plugin and what
 `@alexein/cli connect` wrote share one sign-in); their own commands, or `run <host> pause | resume | status`
 work there as the slash commands do here.

@@ -479,6 +479,7 @@ describe("settings", () => {
     assert.doesNotMatch(keyed, /unknown/);
     assert.match(keyed, /- API key: set; Alexein checks it when the next session starts\n/);
     assert.match(keyed, /- Saving sessions: on\n/);
+    assert.match(keyed, /- Automatic recall: on once Alexein confirms the key\n/);
   });
 
   it("names cursor and grok as the console does: Grok Build, and Grok Build terminal", async () => {
