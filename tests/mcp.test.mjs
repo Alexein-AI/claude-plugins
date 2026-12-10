@@ -128,6 +128,24 @@ describe("the memory tools", () => {
     assert.equal(t.reached, false);
   });
 
+  it("say no browser opens where none can, or with ALEXEIN_SIGN_IN=0, and give the address instead", async () => {
+    delete options.env.CLAUDE_PLUGIN_OPTION_API_KEY;
+    options.env.ALEXEIN_CONSOLE_URL = "http://127.0.0.1:9";
+    const attended = { CI: "", CLAUDE_CODE_SESSION_ATTENDED: "1", DISPLAY: ":0" };
+    for (const env of [{ CI: "1" }, { SSH_CONNECTION: "1 2 3 4" }, { ...attended, ALEXEIN_SIGN_IN: "0" }]) {
+      options.env = { ...options.env, CI: "", ...env };
+      const session = { version: "", id: "", unsigned: false };
+      let [answer] = await relay(INITIALIZE, undefined, session);
+      assert.doesNotMatch(answer.result.instructions, /browser/, JSON.stringify(env));
+      assert.match(answer.result.instructions, /\/alexein:sign-in gives the address to sign in/);
+      [answer] = await relay(LIST, undefined, session);
+      assert.doesNotMatch(answer.result.tools[0].description, /browser/);
+      [answer] = await relay(SIGN_IN, undefined, session);
+      assert.match(answer.result.content[0].text, /open this address in a browser on any computer/);
+      assert.deepEqual(t.helpers, []);
+    }
+  });
+
   it("wait for the sign-in initialize starts, before its helper has taken the lock, and use its key", async () => {
     delete options.env.CLAUDE_PLUGIN_OPTION_API_KEY;
     options.env = { ...options.env, CI: "", CLAUDE_CODE_SESSION_ATTENDED: "1", DISPLAY: ":0", ALEXEIN_CONSOLE_URL: "https://console.example.test" };

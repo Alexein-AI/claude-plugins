@@ -515,7 +515,7 @@ describe("status", () => {
     const env = without(t.env, "CLAUDE_PLUGIN_OPTION_API_KEY");
     await t.runHook("session-start", { session_id: "s1" }, { env });
     const shown = await t.command("status");
-    assert.match(shown, /API key: not set/);
+    assert.match(shown, /API key: not signed in\. Automatic recall, saving sessions and the memory tools need a sign-in: \/alexein:sign-in/);
     assert.match(shown, /Automatic recall: off: \/alexein:sign-in turns it on/);
     assert.match(shown, /Saving sessions: off \(needs a sign-in or an API key\)/);
   });

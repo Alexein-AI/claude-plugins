@@ -7,7 +7,7 @@ and saves what it learns as you work, so the next session, and your other apps, 
 
 ## One memory across your AI tools
 
-Alexein is your own memory, not Claude Code's. Connect it to the other AI tools you use too (ChatGPT, Cursor, GitHub
+Alexein is your own memory, not Claude Code's. Connect it to the other AI tools you use too (ChatGPT, Grok Build, GitHub
 Copilot, Antigravity and more) and they all share it: a preference you mention in one, a decision you make in
 another, or a detail about your project is there in Claude Code the next time it matters, and the other way round.
 It also holds what you chose to connect to Alexein, such as Slack, GitHub or email, so answers can come from your
@@ -68,7 +68,8 @@ to. They use the same sign-in as the memory tools:
 - **Sign-in.** The first time a session starts without it, your browser opens Alexein's sign-in, where you choose
   **Allow**. Nothing is copied or pasted on this computer. If you leave it, it opens again at most once a day, three times in all;
   after **Cancel** it never opens by itself again. `/alexein:sign-in` opens it whenever you like, and
-  `ALEXEIN_SIGN_IN=0` in the environment keeps it from ever opening by itself. Recall starts with your next
+  `ALEXEIN_SIGN_IN=0` in the environment keeps it from ever opening a browser: `/alexein:sign-in` then prints the
+  address to open, as below. A `BROWSER` set in the environment is what opens it. Recall starts with your next
   message. The key it
   makes is a personal key labelled **Claude Code · your computer's name**, listed under **My memory › Personal keys** where
   you can revoke it; it is kept in the plugin's data folder, readable only by you. Sessions started by scripts
@@ -151,18 +152,18 @@ one):
 | Agent | Plugin | How Alexein is used | First-message recall | Saving sessions |
 |---|---|---|---|---|
 | GitHub Copilot (CLI and VS Code) | [copilot-plugin](https://github.com/Alexein-AI/copilot-plugin), `com.github.copilot/hooks/hooks.json` | session start | with the first tool result (its prompt hook can't add context) | reply from its transcript |
-| Cursor | [cursor-plugin](https://github.com/Alexein-AI/cursor-plugin), `hooks/hooks.json` | an always-on rule | with the first tool result | reply from `afterAgentResponse` |
+| Grok Build (formerly Cursor) | [cursor-plugin](https://github.com/Alexein-AI/cursor-plugin), `hooks/hooks.json` | an always-on rule | with the first tool result | reply from `afterAgentResponse` |
 | Antigravity | [antigravity-plugin](https://github.com/Alexein-AI/antigravity-plugin), `hooks.json` | `rules/AGENTS.md` | `PreInvocation` | reply from its transcript; no session end, so the rest goes at a later session start |
 | Codex | this repository: `codex plugin marketplace add Alexein-AI/claude-plugins`, then `codex plugin add alexein@alexein`. Codex reads `plugins/alexein/plugin.json`, its `mcp.json` and `hooks/codex.json`; trust the hooks once in `/hooks`. Its skills run the commands in Codex's shell, which its sandbox keeps out of `~/.alexein`: they ask to run outside it. Or `npx @alexein/cli connect` adds the same hooks and the memory tools, on one sign-in | session start | yes | `last_assistant_message` |
-| Grok Build (terminal) | this repository, as Claude Code's plugin: `grok plugin install --trust Alexein-AI/claude-plugins#plugins/alexein`. It runs `hooks/hooks.json`, `.mcp.json` and the skills as they are, and the script tells it from Claude Code by `GROK_SESSION_ID` | the memory tools' own instructions (its session start adds nothing) | with the first tool result (its prompt hook can't add context) | reply from its `Stop` |
+| Grok Build terminal | this repository, as Claude Code's plugin: `grok plugin install --trust Alexein-AI/claude-plugins#plugins/alexein`. It runs `hooks/hooks.json`, `.mcp.json` and the skills as they are, and the script tells it from Claude Code by `GROK_SESSION_ID` | the memory tools' own instructions (its session start adds nothing) | with the first tool result (its prompt hook can't add context) | reply from its `Stop` |
 | Gemini CLI | none yet (an extension can carry hooks) | session start | yes | `AfterAgent` |
 | OpenCode | [opencode-plugin](https://github.com/Alexein-AI/opencode-plugin) (`@alexein/opencode`), its `prompt`, `context` and tool hooks | session start, as system context | yes | the reply from its event stream, at `experimental.idle` |
 | OpenClaw | [openclaw-plugin](https://github.com/Alexein-AI/openclaw-plugin) (`@alexein/openclaw`), the memory slot | session start, as system context | `before_prompt_build`, on the owner's own turns only | `before_agent_finalize` |
 
 Outside Claude Code there are no plugin options: the key is `ALEXEIN_API_KEY` (or `api_key` in
 `~/.config/alexein/hooks.json`), used only if it is a personal key, with `ALEXEIN_CAPTURE=false` to keep recall only and `ALEXEIN_API_URL` for a
-self-hosted API. Without a key, Copilot, Cursor, Antigravity, Codex, Grok Build, OpenCode and OpenClaw sign in through the browser as Claude Code does
-(on demand: `/alexein:sign-in` in Grok Build, `/alexein-sign-in` in OpenCode, `/alexein sign-in` in OpenClaw, and
+self-hosted API. Without a key, Copilot, Grok Build, Antigravity, Codex, Grok Build terminal, OpenCode and OpenClaw sign in through the browser as Claude Code does
+(on demand: `/alexein:sign-in` in Grok Build terminal, `/alexein-sign-in` in OpenCode, `/alexein sign-in` in OpenClaw, and
 `run <host> sign-in` elsewhere; OpenClaw's always prints the address, as its Gateway is used from chat apps, and takes
 the code with `/alexein code <the code>`); until then only the note on how to use the memory tools is added. Each agent keeps its state in
 its plugin data folder where it has one, or `~/.alexein/hooks/<host>/` (Codex always, so its plugin and what
@@ -177,8 +178,8 @@ tools' tests run stand-ins on `127.0.0.1`). `make check` also runs `claude plugi
 The recall behaviours under **Recall** and **Profile** are set in the environment: `ALEXEIN_RECALL_EVERY_PROMPT`,
 `ALEXEIN_ASK_CATCH` and `ALEXEIN_SESSION_PROFILE` are on unless `0` (`false`, `no` and `off` work too), and `ALEXEIN_RECALL_BEFORE_EDIT` is off
 unless `1`. The check
-before asking never runs in Cursor, which would take the reply as your own message. `ALEXEIN_SIGN_IN=0` keeps the browser sign-in from
-opening on its own; `ALEXEIN_CONSOLE_URL` points it at another Alexein app (`http://localhost:3003` beside a local API). To try the hooks against a local Alexein, set **Alexein API address** to
+before asking never runs in Grok Build (`cursor`), which would take the reply as your own message. `ALEXEIN_SIGN_IN=0` keeps any browser from
+opening (the sign-in gives its address instead); `ALEXEIN_CONSOLE_URL` points it at another Alexein app (`http://localhost:3003` beside a local API). To try the hooks against a local Alexein, set **Alexein API address** to
 `http://localhost:8210`, where a local Alexein's API listens (plain `http` is used only for `localhost`).
 
 ## Help
