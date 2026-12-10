@@ -3,11 +3,14 @@
 // transcripts follow files those agents wrote.
 
 import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { base, FLAGS_OFF, hooks, KEY, network, respond, SEARCH, withEnv } from "./helpers.mjs";
+import { base, FLAGS_OFF, hooks, KEY, network, PLUGIN, respond, SCRIPT, SEARCH, withEnv } from "./helpers.mjs";
 
 const QUESTION = "How did we set up the billing ledger again?";
 
@@ -80,7 +83,7 @@ describe("copilot", () => {
     const context = JSON.parse(out).additionalContext;
     assert.ok(context.startsWith(hooks.LINES + "\n- Automatic recall and saving are off"));
     assert.match(context, /run copilot sign-in/);
-    assert.match(context, /`node "[^"]+alexein_hooks\.mjs" run copilot sign-in`/);
+    assert.ok(context.includes(`alexein_hooks.mjs" run copilot sign-in "${t.data}"\``));
     assert.equal(await t.runAs("copilot", "prompt", { prompt: QUESTION }, t.refuse, { ALEXEIN_API_KEY: "" }), "");
   });
 
@@ -149,6 +152,178 @@ describe("codex", () => {
     await t.runAs("codex", "tool", { ...b, tool_name: "apply_patch", tool_input: { command: patch } });
     await t.runAs("codex", "stop", { ...b, last_assistant_message: "Done." });
     assert.equal(t.state("x1").exchanges[0].work, "Files changed: src/ledger.py, tests/test_ledger.py.");
+  });
+
+  it("names the files a patch writes, as OpenCode and Codex read it", () => {
+    const patch = [
+      "*** Begin Patch",
+      "  *** Update File: src/old.py",
+      "*** Move to: src/new.py",
+      "@@",
+      " *** Delete File: a context line, not a header",
+      "-a",
+      "+b",
+      "*** Add File: notes.md",
+      "+*** Update File: a line of the file",
+      "  *** Delete File: gone.txt",
+      "*** Update File: kept.py",
+      "  *** Move to: an indented line is no move",
+      "*** End Patch",
+    ].join("\n");
+    assert.deepEqual(hooks.patchFiles(patch), ["src/new.py", "notes.md", "gone.txt", "kept.py"]);
+  });
+
+  it("names a patch's files from the session's folder, not the process's", async () => {
+    // The session's folder above this process's: ../ledger.py is outside it, ./api/../notes.md inside.
+    const b = { session_id: "x2", cwd: path.dirname(process.cwd()) };
+    await t.runAs("codex", "prompt", { ...b, prompt: "fix it" });
+    const patch = "*** Begin Patch\n*** Update File: ../ledger.py\n@@\n-a\n+b\n*** Add File: ./api/../notes.md\n+x\n*** End Patch";
+    await t.runAs("codex", "tool", { ...b, tool_name: "apply_patch", tool_input: { input: patch } });
+    await t.runAs("codex", "stop", { ...b, last_assistant_message: "Done." });
+    assert.equal(t.state("x2").exchanges[0].work, "Files changed: ../ledger.py, notes.md.");
+  });
+
+  // Codex reads the folder through its portable manifest, plugin.json: mcp.json for the memory tools and the hooks it
+  // names. Each runs here as Codex runs it (codex-rs agent_plugin_config.rs): a hook's command in a shell given
+  // PLUGIN_ROOT and PLUGIN_DATA (and Claude Code's names for them), the server with ${PLUGIN_ROOT} filled in. Both
+  // answer as the codex host, in the folder `@alexein/cli connect`'s hooks use, not PLUGIN_DATA.
+  it("is a Codex plugin too: its hooks and memory tools run as codex, in codex's own folder", async () => {
+    const read = (file) => JSON.parse(fs.readFileSync(path.join(PLUGIN, file), "utf8"));
+    const manifest = read("plugin.json");
+    assert.equal(manifest.name, "alexein");
+    assert.equal(manifest.version, hooks.VERSION);
+    const codex = read(manifest.extensions["com.openai"].hooks).hooks;
+    const actions = Object.fromEntries(
+      Object.entries(codex).map(([event, [group]]) => [event, group.hooks[0].command.match(/^node "\$\{PLUGIN_ROOT\}\/scripts\/alexein_hooks\.mjs" run codex ([a-z-]+)$/)?.[1]]),
+    );
+    // The events `@alexein/cli connect` writes into ~/.codex/hooks.json (sdk integrations/cli-js/src/connect.ts).
+    assert.deepEqual(actions, { SessionStart: "session-start", UserPromptSubmit: "prompt", PostToolUse: "tool", Stop: "stop", PreCompact: "flush", SessionEnd: "flush" });
+    const env = {
+      PATH: process.env.PATH,
+      HOME: t.tmp,
+      PLUGIN_ROOT: PLUGIN,
+      CLAUDE_PLUGIN_ROOT: PLUGIN,
+      PLUGIN_DATA: t.data,
+      CLAUDE_PLUGIN_DATA: t.data,
+      CI: "1",
+    };
+    const own = path.join(t.tmp, ".alexein", "hooks", "codex");
+    const started = spawnSync("/bin/sh", ["-c", codex.SessionStart[0].hooks[0].command], {
+      input: JSON.stringify({ session_id: "x1", source: "startup" }),
+      encoding: "utf8",
+      env,
+      timeout: 20000,
+    });
+    assert.equal(started.status, 0);
+    assert.ok(started.stdout.startsWith(hooks.LINES + "\n- Automatic recall and saving are off"));
+    assert.ok(started.stdout.includes(`run codex sign-in "${own}"`));
+    assert.ok(fs.existsSync(path.join(own, "status.json")));
+    assert.ok(!fs.existsSync(t.data));
+
+    const server = read("mcp.json").mcpServers["alexein-ai"];
+    assert.equal(server.command, "node");
+    const child = spawn(process.execPath, server.args.map((arg) => arg.replaceAll("${PLUGIN_ROOT}", PLUGIN)), {
+      env,
+      stdio: ["pipe", "pipe", "ignore"],
+    });
+    const initialize = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {} } };
+    child.stdin.write(JSON.stringify(initialize) + "\n");
+    const [line] = await once(createInterface({ input: child.stdout }), "line");
+    child.stdin.end();
+    await once(child, "close");
+    const answer = JSON.parse(line).result;
+    assert.equal(answer.serverInfo.name, "alexein");
+    assert.match(answer.instructions, /not signed in for Codex\./);
+  });
+
+  it("keeps the commands' skills for the person to ask for", () => {
+    // Codex reads no disable-model-invocation: a skill's agents/openai.yaml says whether the model may pick it
+    // (codex-rs skills/src/model.rs, allows_implicit_invocation; true unless the policy says otherwise).
+    for (const name of ["pause", "resume", "sign-in", "status"])
+      assert.equal(fs.readFileSync(path.join(PLUGIN, "skills", name, "agents", "openai.yaml"), "utf8"), "policy:\n  allow_implicit_invocation: false\n", name);
+    assert.ok(!fs.existsSync(path.join(PLUGIN, "skills", "memory", "agents")));
+  });
+});
+
+describe("grok", () => {
+  // Grok Build runs Claude Code's hooks/hooks.json, .mcp.json and skills as they are, naming its session in
+  // GROK_SESSION_ID: Claude Code's commands, Claude Code's fields (with its own beside them), and context
+  // taken only from its before- and after-tool hooks and its stop (Grok Build 1.0.106, against a stand-in model).
+  const grok = (extra = {}) => ({
+    ...t.env,
+    GROK_SESSION_ID: "01a25c26",
+    GROK_PLUGIN_DATA: t.data,
+    CLAUDE_PLUGIN_DATA: t.data,
+    ...extra,
+  });
+  const b = { hookEventName: "stop", session_id: "01a25c26", sessionId: "01a25c26", cwd: "/work/billing" };
+
+  it("is told from Claude Code by its session's name", () => {
+    assert.equal(hooks.hostOf(hooks.CLAUDE, { GROK_SESSION_ID: "g" }), "grok");
+    assert.equal(hooks.hostOf(hooks.CLAUDE, { GROK_SESSION_ID: "g", CLAUDECODE: "1" }), hooks.CLAUDE);
+    assert.equal(hooks.hostOf(hooks.CLAUDE, {}), hooks.CLAUDE);
+    assert.equal(hooks.hostOf("codex", { GROK_SESSION_ID: "g" }), "codex");
+  });
+
+  it("adds nothing at session start or at the prompt, and the first search with the next tool result", async () => {
+    // No profile asked for: nothing a session start prints reaches Grok Build's model.
+    assert.equal(await t.main(["session-start"], { ...b, source: "new" }, { env: grok({ ALEXEIN_SESSION_PROFILE: "1" }) }), "");
+    const net = network(respond(200, SEARCH));
+    assert.equal(await t.main(["prompt"], { ...b, prompt: QUESTION }, { env: grok(), net }), "");
+    assert.equal(net.requests[0].headers["user-agent"], `alexein-grok/${hooks.VERSION}`);
+    const tool = { ...b, tool_name: "run_terminal_command", tool_input: { command: "make test" } };
+    const shown = JSON.parse(await t.main(["tool"], tool, { env: grok() })).hookSpecificOutput;
+    assert.equal(shown.hookEventName, "PostToolUse");
+    assert.match(shown.additionalContext, /Prefers tabs over spaces\./);
+  });
+
+  it("records the exchange from the stop's reply, and not again at the session's end", async () => {
+    await t.main(["prompt"], { ...b, prompt: "short" }, { env: grok() });
+    await t.main(["tool"], { ...b, tool_name: "write", tool_input: { file_path: "/work/billing/ledger.py" } }, { env: grok() });
+    await t.main(["tool"], { ...b, tool_name: "run_terminal_command", tool_input: { command: "npm test" } }, { env: grok() });
+    await t.main(["stop"], { ...b, reason: "end_turn", last_assistant_message: "All green." }, { env: grok() });
+    const transcript = path.join(t.tmp, "updates.jsonl");
+    fs.writeFileSync(transcript, "");
+    const started = Date.now();
+    await t.main(["stop"], { ...b, reason: "shutdown", transcript_path: transcript }, { env: grok() });
+    assert.ok(Date.now() - started < 500);
+    const state = t.state("01a25c26");
+    assert.equal(state.exchanges.length, 1);
+    assert.equal(state.exchanges[0].assistant, "All green.");
+    assert.equal(state.exchanges[0].work, "Files changed: ledger.py. Commands run: `npm test`.");
+    assert.equal(hooks.addBody("01a25c26", state.exchanges, "/work/billing", hooks.HOSTS.grok).items[1].author.name, "Grok Build");
+  });
+
+  it("records a stop that gives no reason", async () => {
+    await t.main(["prompt"], { ...b, prompt: "short" }, { env: grok() });
+    await t.main(["stop"], { ...b, last_assistant_message: "All green." }, { env: grok() });
+    assert.equal(t.state("01a25c26").exchanges[0].assistant, "All green.");
+  });
+
+  it("names commands that work on its folder", async () => {
+    // What its skills run, in its shell: Claude Code's commands with the folder as their argument.
+    const env = { HOME: t.tmp, GROK_SESSION_ID: "01a25c26", CI: "1", ALEXEIN_CONSOLE_URL: "http://127.0.0.1:9" };
+    assert.match(await t.main(["status", t.data], {}, { env }), /Automatic recall: off: \/alexein:sign-in turns it on/);
+    assert.match(await t.main(["pause", t.data], {}, { env }), /\/alexein:resume turns it back on\.\n$/);
+    assert.match(await t.main(["status", t.data], {}, { env }), /Paused: yes \(\/alexein:resume turns it back on\)/);
+    const said = await t.main(["sign-in", t.data], {}, { env });
+    const [, script, command] = said.match(/`echo <the code> \| node "([^"]+)" (run grok sign-in-code "[^"]+")`/);
+    assert.equal(script, SCRIPT);
+    // Run as printed, from a shell that names nothing of Grok's: it finds the sign-in waiting.
+    const argv = command.split(" ").map((word) => word.replace(/^"|"$/g, ""));
+    assert.deepEqual(argv, ["run", "grok", "sign-in-code", t.data]);
+    assert.match(await t.main(argv, { code: "not-a-code" }, { env: { HOME: t.tmp } }), /^That is not the code/);
+  });
+
+  it("runs its skills and memory tools in the hooks' folder, named as their argument", async () => {
+    // Grok fills in ${CLAUDE_PLUGIN_DATA} in a skill's command and the server's arguments, and gives neither a
+    // CLAUDE_PLUGIN_DATA of its own.
+    const env = { HOME: t.tmp, GROK_SESSION_ID: "01a25c26", ALEXEIN_API_KEY: "" };
+    assert.match(await t.main(["pause", t.data], {}, { env }), /paused for Grok Build/);
+    assert.ok(fs.existsSync(path.join(t.data, "paused")));
+    assert.match(await t.main(["status", t.data], {}, { env }), /^Alexein for Grok Build/);
+    assert.equal(hooks.HOSTS.grok.client, "grok");
+    assert.equal(hooks.HOSTS.grok.tools, true);
   });
 });
 
@@ -221,6 +396,38 @@ describe("antigravity", () => {
   });
 });
 
+describe("opencode and openclaw", () => {
+  // Their plugins run the script from in-process hooks: Claude Code's fields in, { additionalContext } out.
+  for (const host of ["opencode", "openclaw"]) {
+    it(`${host}: gives the lines at session start, and the first search with the prompt`, async () => {
+      assert.deepEqual(JSON.parse(await t.runAs(host, "session-start", { session_id: "o1" })), {
+        additionalContext: hooks.LINES,
+      });
+      const net = network(respond(200, SEARCH));
+      const out = JSON.parse(await t.runAs(host, "prompt", { session_id: "o1", cwd: "/work/billing", prompt: QUESTION }, net));
+      assert.match(out.additionalContext, /Prefers tabs over spaces\./);
+      assert.equal(net.requests[0].headers["user-agent"], `alexein-${host}/${hooks.VERSION}`);
+    });
+
+    it(`${host}: records the exchange from the stop's reply, and sends a check back as Claude Code's block`, async () => {
+      const b = { session_id: "o2", cwd: "/work/billing" };
+      await t.runAs(host, "prompt", { ...b, prompt: "short" });
+      await t.runAs(host, "tool", { ...b, tool_name: "Bash", tool_input: { command: "npm test" } });
+      await t.runAs(host, "stop", { ...b, last_assistant_message: "All green." });
+      const exchange = t.state("o2").exchanges[0];
+      assert.equal(exchange.assistant, "All green.");
+      assert.equal(exchange.work, "Commands run: `npm test`.");
+      assert.equal(hooks.render(hooks.HOSTS[host], "stop", "look first"), JSON.stringify({ decision: "block", reason: "look first" }));
+    });
+
+    it(`${host}: signs in through the browser, and its memory tools run on the same key`, () => {
+      assert.equal(hooks.HOSTS[host].client, host);
+      assert.equal(hooks.HOSTS[host].tools, true);
+      assert.ok(new hooks.Config({ env: {}, host }).data.endsWith(path.join(".alexein", "hooks", host)));
+    });
+  }
+});
+
 describe("settings", () => {
   it("takes the key from the settings file", async () => {
     const file = path.join(t.tmp, ".config", "alexein", "hooks.json");
@@ -234,7 +441,8 @@ describe("settings", () => {
 
   it("finds each agent's data folder", async () => {
     assert.equal(new hooks.Config({ env: { COPILOT_PLUGIN_DATA: "/d/c", CLAUDE_PLUGIN_DATA: "/d/x" }, host: "copilot" }).data, "/d/c");
-    assert.equal(new hooks.Config({ env: { PLUGIN_DATA: "/d/p" }, host: "codex" }).data, "/d/p");
+    // Codex's plugin hooks are given PLUGIN_DATA, its skills run in a shell that names none: one folder for both.
+    assert.ok(new hooks.Config({ env: { PLUGIN_DATA: "/d/p" }, host: "codex" }).data.endsWith(path.join(".alexein", "hooks", "codex")));
     assert.ok(new hooks.Config({ env: {}, host: "gemini" }).data.endsWith(path.join(".alexein", "hooks", "gemini")));
   });
 

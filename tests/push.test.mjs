@@ -13,11 +13,12 @@ import http from "node:http";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { base, hooks, KEY, late, network, offline, PLUGIN, read, respond, SCRIPT, SEARCH, sleep } from "./helpers.mjs";
+import { base, hooks, KEY, late, network, offline, PLUGIN, read, respond, SCRIPT, SEARCH, sleep, withEnv } from "./helpers.mjs";
 
 const LEDGER = "How did we set up the billing ledger again?";
 const FLAGS = Object.fromEntries(hooks.FLAGS.map((name) => [name, "1"]));
 const MINTED = "tm_minted_0123456789abcdef";
+const ACCOUNT = { name: "Ana Ruiz", email: "ana@example.test", org_name: "Acme" };
 
 // A quick search's answer: `answerable` null, the page's leading lines, then excerpts, then the
 // page's rest (`known_after`), which bore on nothing asked.
@@ -288,6 +289,17 @@ describe("before an edit", () => {
     };
     out = await t.runHost("copilot", "tool", copilot, env, network(respond(200, RATE)));
     assert.match(JSON.parse(out).additionalContext, /default is 50/);
+  });
+
+  it("gives OpenCode it from the hook before the edit, for its plugin to hold the edit back with", async () => {
+    const env = { ...HOST_ENV, ...FLAGS };
+    const edit = { ...EDIT, session_id: "o1" };
+    const out = JSON.parse(await t.runHost("opencode", "pre-tool", edit, env, network(respond(200, RATE))));
+    assert.deepEqual(Object.keys(out), ["additionalContext"]);
+    assert.ok(out.additionalContext.startsWith(hooks.EDIT_HEAD.replace("{path}", "src/scheduler/rateLimit.ts")));
+    assert.match(out.additionalContext, /default is 50 since November/);
+    assert.equal(await t.runHost("opencode", "pre-tool", edit, env), ""); // the same file again: no search
+    assert.equal(await t.runHost("opencode", "tool", edit, env), ""); // and nothing again with its result
   });
 
   it("gives Antigravity it at its next model call", async () => {
@@ -568,6 +580,8 @@ async function stubConsole({ allow = "allow", tokenStatus = 200 } = {}) {
         console_.codes.set(code, q);
         reply.set("code", code);
       }
+      // The paste address is never visited: the card shows the code on the page.
+      if (q.redirect_uri === hooks.PASTE_URI) return answer(response, 200, { code: reply.get("code") });
       return answer(response, 302, {}, `${q.redirect_uri}?${reply}`);
     }
     if (url.pathname === "/api/desktop/revoke") return answer(response, 200, { revoked: true });
@@ -585,7 +599,7 @@ async function stubConsole({ allow = "allow", tokenStatus = 200 } = {}) {
       (granted.client ?? "desktop") !== (body.client ?? "desktop")
     )
       return answer(response, 400, { error: "invalid_grant" });
-    answer(response, 200, { key: MINTED, api_url: "https://api.example.test" });
+    answer(response, 200, { key: MINTED, api_url: "https://api.example.test", ...ACCOUNT });
   });
   console_.url = server.url;
   console_.close = server.close;
@@ -653,9 +667,25 @@ describe("sign-in", () => {
     await t.runHook("prompt", { session_id: "s1", prompt: LEDGER }, { net });
     assert.equal(net.requests[0].headers.authorization, `Bearer ${MINTED}`);
     const shown = await t.command("status");
-    assert.match(shown, /API key: signed in/);
+    assert.match(shown, /API key: signed in as ana@example\.test \(Acme\) on /);
     assert.match(shown, /Automatic recall: on/);
     assert.doesNotMatch(shown, /tm_minted/);
+    // A key kept before the account was: status says what it always did.
+    const { key, api_url, at } = read(kept);
+    fs.writeFileSync(kept, JSON.stringify({ key, api_url, at }));
+    assert.match(await t.command("status"), /API key: signed in \(\d{4}-\d\d-\d\d\)\n/);
+  });
+
+  it("names the account by email, else by name, and its organisation", () => {
+    assert.equal(hooks.accountOf(ACCOUNT), "ana@example.test (Acme)");
+    assert.equal(hooks.accountOf({ name: "Ana Ruiz" }), "Ana Ruiz");
+    assert.equal(hooks.accountOf({ org_name: "Acme" }), "Acme");
+    assert.equal(hooks.accountOf({}), "");
+  });
+
+  it("keeps the console's names as printable text: no control, direction or zero-width characters", () => {
+    assert.equal(hooks.printable("ana\u202e@moc.elpmaxe\u200b\n\u0007x", 120), "ana@moc.elpmaxex");
+    assert.equal(hooks.printable("a".repeat(200), 120).length, 120);
   });
 
   it("names each agent", async () => {
@@ -780,6 +810,97 @@ describe("sign-in", () => {
     assert.deepEqual(t.helpers, ["sign-in-helper"]);
   });
 
+  /** The person on another computer: opens the address, selects Allow, reads the code the card shows. */
+  const cardCode = async (said) => {
+    const address = said.match(/https?:\/\/\S+\/desktop\/sign-in\?\S+/)[0];
+    return (await (await fetch(address, { redirect: "manual" })).json()).code;
+  };
+  const real = (url, init) => fetch(url, init);
+
+  it("with no browser here, gives the address to open elsewhere and takes the code back", async () => {
+    const c = await stand();
+    t.env.SSH_CONNECTION = "10.0.0.2 50000 10.0.0.1 22";
+    const said = await t.command("sign-in");
+    assert.deepEqual(t.helpers, []);
+    assert.match(said, /No browser can open here/);
+    assert.match(said, /echo <the code> \| node "[^"]+alexein_hooks\.mjs" sign-in-code "/);
+    const pending = path.join(t.data, "sign-in-paste.json");
+    assert.equal(fs.statSync(pending).mode & 0o777, 0o600);
+    const verifier = read(pending).verifier;
+    assert.ok(!said.includes(verifier));
+    const code = await cardCode(said);
+    assert.equal(c.asked.redirect_uri, hooks.PASTE_URI);
+    assert.equal(c.asked.client, "claude-code");
+    assert.equal(c.asked.code_challenge, createHash("sha256").update(verifier).digest("base64url"));
+
+    const done = await t.main(["sign-in-code", t.data], { code: ` ${code}\n` }, { net: real });
+    assert.match(done, /^Signed in to Alexein as ana@example\.test \(Acme\)\. /);
+    assert.match(await t.command("status"), /API key: signed in as ana@example\.test \(Acme\) on \d{4}-\d\d-\d\d\n/);
+    assert.deepEqual(c.exchanged, { code, code_verifier: verifier, redirect_uri: hooks.PASTE_URI, client: "claude-code" });
+    assert.equal(fs.statSync(path.join(t.data, "signed-in.json")).mode & 0o777, 0o600);
+    assert.ok(!fs.existsSync(pending));
+    assert.deepEqual(new hooks.Config({ env: t.env }).key, MINTED);
+    assert.equal(read(path.join(t.data, "sign-in.json")).result, "signed in");
+    assert.match(await t.main(["sign-in-code", t.data], { code }), /No sign-in is waiting/);
+  });
+
+  it("keeps a paste sign-in open after a code it refuses, and closes it once expired", async () => {
+    await stand();
+    t.env.SSH_CONNECTION = "10.0.0.2 50000 10.0.0.1 22";
+    const said = await t.command("sign-in");
+    const code = await cardCode(said);
+    assert.match(await t.main(["sign-in-code", t.data], { code: "not-a-code" }), /not the code/);
+    const other = randomBytes(32).toString("base64url");
+    assert.match(await t.main(["sign-in-code", t.data], { code: other }, { net: real }), /did not accept the code/);
+    assert.ok(!fs.existsSync(path.join(t.data, "signed-in.json")));
+    assert.match(await t.main(["sign-in-code", t.data], {}, { raw: code, net: real }), /Signed in/);
+
+    await t.command("sign-in");
+    const pending = path.join(t.data, "sign-in-paste.json");
+    fs.writeFileSync(pending, JSON.stringify({ ...read(pending), expires_at: "2020-01-01T00:00:00Z" }));
+    assert.match(await t.main(["sign-in-code", t.data], { code }), /No sign-in is waiting/);
+    assert.ok(!fs.existsSync(pending));
+  });
+
+  it("keeps the address 30 minutes, and says when a newer one replaces it", async () => {
+    await stand();
+    t.env.SSH_CONNECTION = "10.0.0.2 50000 10.0.0.1 22";
+    const said = await t.command("sign-in");
+    assert.match(said, /within 10 minutes of selecting Allow, and at most 30 minutes from now/);
+    assert.doesNotMatch(said, /replaces/);
+    const left = Date.parse(read(path.join(t.data, "sign-in-paste.json")).expires_at) - Date.now();
+    assert.ok(left > 29 * 60000 && left <= 30 * 60000, String(left));
+    const first = await cardCode(said);
+    assert.match(await t.command("sign-in"), /It replaces the one given before: a code from that one no longer works\./);
+    assert.match(await t.main(["sign-in-code", t.data], { code: first }, { net: real }), /did not accept the code/);
+  });
+
+  it("gives OpenClaw's owner the address wherever its Gateway runs, and its own commands", async () => {
+    // A Gateway is reached from chat apps, and as a launchd service looks attended: no browser opens there.
+    await stand();
+    const run = (action, payload = {}, net) => t.main(["run", "openclaw", action, t.data], payload, { net });
+    assert.match(await run("session-start", { session_id: "o1", source: "startup" }), /\/alexein sign-in turns it on/);
+    assert.match(await run("sign-in-code", { code: "x" }), /Start one with \/alexein sign-in\./);
+    const said = await run("sign-in");
+    assert.deepEqual(t.helpers, []);
+    assert.match(said, /^To sign in OpenClaw to Alexein, open this address/);
+    assert.match(said, /`\/alexein code <the code>`/);
+    assert.match(said, /client=openclaw/);
+    const done = await run("sign-in-code", { code: await cardCode(said) }, real);
+    assert.match(done, /^Signed in to Alexein as ana@example\.test \(Acme\)\. .* \/alexein status shows it\.\n$/);
+    for (const out of [said, done, await run("pause"), await run("status")]) assert.doesNotMatch(out, /node /);
+  });
+
+  it("gives OpenCode its own commands, and the code's command on its folder", async () => {
+    await stand();
+    const run = (action, payload = {}) =>
+      t.main(["run", "opencode", action, t.data], payload, { env: { ...t.env, SSH_CONNECTION: "1 2 3 4" } });
+    assert.match(await run("status"), /Automatic recall: off: \/alexein-sign-in turns it on/);
+    assert.match(await run("pause"), /\/alexein-resume turns it back on/);
+    const said = await run("sign-in");
+    assert.ok(said.includes(`\`echo <the code> | node "${SCRIPT}" run opencode sign-in-code "${t.data}"\``));
+  });
+
   it("finds the console beside the API", () => {
     const url = (env) => hooks.consoleUrl(new hooks.Config({ env }));
     assert.equal(url({}), "https://memory.alexein.ai");
@@ -812,9 +933,27 @@ describe("sign-in", () => {
 
   it("has the skills run the commands", () => {
     for (const name of ["sign-in", "status", "pause", "resume"]) {
-      const text = fs.readFileSync(path.join(PLUGIN, "skills", name, "SKILL.md"), "utf8");
+      const folder = path.join(PLUGIN, "skills", name);
+      const text = fs.readFileSync(path.join(folder, "SKILL.md"), "utf8");
       assert.ok(text.includes(`node "\${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs" ${name} "\${CLAUDE_PLUGIN_DATA}"`), name);
+      assert.ok(text.includes(`allowed-tools: Bash(node "\${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs" ${name} *)`), name);
       assert.match(text, /disable-model-invocation: true/);
+      // Codex fills in no path: its line names the script from the skill's own folder.
+      const codex = `node "<skill folder>/../../scripts/alexein_hooks.mjs" run codex ${name}`;
+      assert.ok(text.includes(codex), name);
+      assert.equal(path.resolve(folder, "../../scripts/alexein_hooks.mjs"), SCRIPT);
+    }
+  });
+
+  it("says so, and fails, when a command cannot use its folder", async () => {
+    // Codex's sandbox keeps its shell out of ~/.alexein: the person is told, not told it worked.
+    fs.writeFileSync(path.join(t.tmp, "a-file"), "");
+    const data = path.join(t.tmp, "a-file", "data");
+    for (const [action, said] of [["pause", /^Alexein could not pause: /], ["status", /^Alexein could not read its state: /]]) {
+      const out = [];
+      const code = await withEnv(t.env, () => hooks.main(["node", SCRIPT, action, data], { print: (line) => out.push(line) }));
+      assert.equal(code, 1);
+      assert.match(out.join("\n"), said);
     }
   });
 });

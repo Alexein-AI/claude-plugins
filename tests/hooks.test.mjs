@@ -620,12 +620,30 @@ describe("manifest", () => {
   it("runs the memory tools through the script, with the options", () => {
     const server = read(path.join(PLUGIN, ".mcp.json")).mcpServers.alexein;
     assert.equal(server.command, "node");
-    assert.deepEqual(server.args, ["${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs", "mcp"]);
+    // The data folder as its argument too: Claude Code also names it in the server's environment,
+    // Grok Build only here.
+    assert.deepEqual(server.args, ["${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs", "mcp", "${CLAUDE_PLUGIN_DATA}"]);
     assert.deepEqual(server.env, {
       CLAUDE_PLUGIN_OPTION_API_KEY: "${user_config.api_key}",
       CLAUDE_PLUGIN_OPTION_API_URL: "${user_config.api_url}",
       CLAUDE_PLUGIN_OPTION_TOOLS_SAVE: "${user_config.tools_save}",
     });
+  });
+
+  it("takes no folder its agent left unfilled, and uses the one the environment names", async () => {
+    // An agent that does not know ${CLAUDE_PLUGIN_DATA} passes it as it is (Claude Code warns, and goes on).
+    const here = process.cwd();
+    process.chdir(t.tmp);
+    try {
+      for (const given of ["${CLAUDE_PLUGIN_DATA}", ""]) {
+        assert.match(await t.main(["pause", given]), /paused/);
+        assert.ok(fs.existsSync(path.join(t.data, "paused")), given);
+        fs.rmSync(path.join(t.data, "paused"));
+      }
+      assert.ok(!fs.existsSync(path.join(t.tmp, "${CLAUDE_PLUGIN_DATA}")));
+    } finally {
+      process.chdir(here);
+    }
   });
 
   it("declares the options and one version", () => {

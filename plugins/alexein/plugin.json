@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "alexein",
+  "version": "0.3.6",
+  "description": "Connects your coding agent to your Alexein memory, so it can search what you have told it and save what it learns. Signs in once, through your browser, for the memory tools and the hooks alike. It also brings what memory holds into each new session and saves your sessions to memory.",
+  "author": {
+    "name": "Alexein",
+    "email": "zainali@alexein.ai",
+    "url": "https://alexein.ai"
+  },
+  "homepage": "https://docs.alexein.ai/mcp/codex",
+  "repository": "https://github.com/Alexein-AI/claude-plugins",
+  "license": "MIT",
+  "keywords": ["memory", "mcp", "alexein"],
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/codex.json"
+    }
+  }
+}
