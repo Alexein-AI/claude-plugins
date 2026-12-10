@@ -589,16 +589,20 @@ async function stubConsole({ allow = "allow", tokenStatus = 200 } = {}) {
     console_.exchanged = body;
     if (tokenStatus === 307) return answer(response, 307, {}, "https://elsewhere.example/steal");
     const granted = console_.codes.get(body.code);
-    console_.codes.delete(body.code);
+    console_.codes.delete(body.code); // used up, whatever comes next
     const challenge = createHash("sha256").update(body.code_verifier ?? "").digest("base64url");
-    if (
-      tokenStatus !== 200 ||
-      !granted ||
-      granted.code_challenge !== challenge ||
-      granted.redirect_uri !== body.redirect_uri ||
-      (granted.client ?? "desktop") !== (body.client ?? "desktop")
-    )
-      return answer(response, 400, { error: "invalid_grant" });
+    // The console's reasons (twin-memory-app lib/desktop/codes.ts, app/api/desktop/token).
+    const why = !granted
+      ? "The code is unknown or was used already."
+      : granted.code_challenge !== challenge
+        ? "The code verifier does not match."
+        : granted.redirect_uri !== body.redirect_uri
+          ? "The code was issued for another address."
+          : (granted.client ?? "desktop") !== (body.client ?? "desktop")
+            ? "The code was issued to another app."
+            : "";
+    if (tokenStatus !== 200) return answer(response, 400, { error: "invalid_grant" });
+    if (why) return answer(response, 400, { error: "invalid_grant", error_description: why });
     answer(response, 200, { key: MINTED, api_url: "https://api.example.test", ...ACCOUNT });
   });
   console_.url = server.url;
@@ -873,6 +877,75 @@ describe("sign-in", () => {
     const first = await cardCode(said);
     assert.match(await t.command("sign-in"), /It replaces the one given before: a code from that one no longer works\./);
     assert.match(await t.main(["sign-in-code", t.data], { code: first }, { net: real }), /did not accept the code/);
+  });
+
+  it("after a refused code, gives the console's reason, and says to start again once the code is used up", async () => {
+    await stand();
+    t.env.SSH_CONNECTION = "10.0.0.2 50000 10.0.0.1 22";
+    const first = await cardCode(await t.command("sign-in"));
+    await t.command("sign-in"); // a newer address: the first code no longer matches, and is used up by trying it
+    const used = await t.main(["sign-in-code", t.data], { code: first }, { net: real });
+    assert.match(used, /^Alexein did not accept the code: The code verifier does not match\. Start the sign-in again with \/alexein:sign-in\.\n$/);
+    assert.doesNotMatch(used, /give it again/i);
+    // One the console does not know may be mistyped, and the right one still works.
+    const unknown = await t.main(["sign-in-code", t.data], { code: randomBytes(32).toString("base64url") }, { net: real });
+    assert.match(unknown, /^Alexein did not accept the code: The code is unknown or was used already\. If it was mistyped, give it again; if not, start the sign-in again with \/alexein:sign-in\.\n$/);
+    assert.match(await t.command("status"), /- Last sign-in: .+, failed \(HTTP 400: invalid_grant: The code is unknown or was used already\.\)/);
+  });
+
+  it("says in status that the address was given, never that a browser opened, for a sign-in by code", async () => {
+    await stand();
+    t.env.SSH_CONNECTION = "10.0.0.2 50000 10.0.0.1 22";
+    await t.command("sign-in");
+    const shown = await t.command("status");
+    assert.match(shown, /- Sign-in: address given at \S+, waiting for the code until \S+\n/);
+    assert.doesNotMatch(shown, /browser/);
+    // A sign-in by code under way is not "open in your browser" either.
+    const release = hooks.tryLock(path.join(t.data, "sign-in.lock"));
+    try {
+      assert.match(await t.command("sign-in"), /^A sign-in is already under way\./);
+    } finally {
+      release();
+    }
+  });
+
+  it("opens no browser with ALEXEIN_SIGN_IN=0, even when asked: it gives the address", async () => {
+    await stand();
+    t.env.ALEXEIN_SIGN_IN = "0";
+    const said = await t.command("sign-in");
+    assert.deepEqual(t.helpers, []);
+    assert.match(said, /^No browser can open here\. To sign in Claude Code to Alexein, open this address/);
+  });
+
+  it("opens the address with BROWSER where it is set", async () => {
+    const c = await stand();
+    // The person's own opener, as BROWSER names it: here one that visits the address as a browser would.
+    const visit = path.join(t.tmp, "visit.mjs");
+    fs.writeFileSync(visit, "await fetch(process.argv.at(-1)).catch(() => {});\n");
+    t.env.BROWSER = `${process.execPath} ${visit} %s`;
+    hooks.io.openBrowser = hooks.openBrowser; // the real opener
+    assert.equal(await helper("claude-code", 10, null), "signed in");
+    assert.equal(c.exchanged.client, "claude-code");
+    // An opener that is not there: no browser, and the sign-in says so.
+    t.env.BROWSER = path.join(t.tmp, "no-such-browser");
+    fs.rmSync(path.join(t.data, "signed-in.json"));
+    assert.equal(await helper("claude-code", 0.3, null), "failed");
+    assert.match(read(path.join(t.data, "sign-in.json")).detail, /no browser could be opened/);
+  });
+
+  it("names OpenClaw's account in status as its plugin's filter for shared chats expects", async () => {
+    // openclaw-plugin index.js withoutAccount: the account is left out of a status sent to a chat others read.
+    const withoutAccount = (status) =>
+      status.replace(/^(- API key: )signed in as .+?(?: on (\d{4}-\d{2}-\d{2}))?$/m, (_, line, at) => `${line}signed in${at ? ` (${at})` : ""}`);
+    fs.mkdirSync(t.data, { recursive: true });
+    fs.writeFileSync(
+      path.join(t.data, "signed-in.json"),
+      JSON.stringify({ key: MINTED, api_url: "https://api.example.test", at: "2026-12-10T10:00:00Z", ...ACCOUNT }),
+    );
+    const shown = await t.main(["run", "openclaw", "status", t.data], {}, { env: { HOME: t.tmp } });
+    assert.match(shown, /ana@example\.test/);
+    assert.doesNotMatch(withoutAccount(shown), /ana@example\.test|Acme|Ana Ruiz/);
+    assert.match(withoutAccount(shown), /- API key: signed in \(2026-12-10\)\n/);
   });
 
   it("gives OpenClaw's owner the address wherever its Gateway runs, and its own commands", async () => {

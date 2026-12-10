@@ -291,7 +291,7 @@ describe("grok", () => {
     assert.equal(state.exchanges.length, 1);
     assert.equal(state.exchanges[0].assistant, "All green.");
     assert.equal(state.exchanges[0].work, "Files changed: ledger.py. Commands run: `npm test`.");
-    assert.equal(hooks.addBody("01a25c26", state.exchanges, "/work/billing", hooks.HOSTS.grok).items[1].author.name, "Grok Build");
+    assert.equal(hooks.addBody("01a25c26", state.exchanges, "/work/billing", hooks.HOSTS.grok).items[1].author.name, "Grok Build terminal");
   });
 
   it("records a stop that gives no reason", async () => {
@@ -319,9 +319,9 @@ describe("grok", () => {
     // Grok fills in ${CLAUDE_PLUGIN_DATA} in a skill's command and the server's arguments, and gives neither a
     // CLAUDE_PLUGIN_DATA of its own.
     const env = { HOME: t.tmp, GROK_SESSION_ID: "01a25c26", ALEXEIN_API_KEY: "" };
-    assert.match(await t.main(["pause", t.data], {}, { env }), /paused for Grok Build/);
+    assert.match(await t.main(["pause", t.data], {}, { env }), /paused for Grok Build terminal/);
     assert.ok(fs.existsSync(path.join(t.data, "paused")));
-    assert.match(await t.main(["status", t.data], {}, { env }), /^Alexein for Grok Build/);
+    assert.match(await t.main(["status", t.data], {}, { env }), /^Alexein for Grok Build terminal\n/);
     assert.equal(hooks.HOSTS.grok.client, "grok");
     assert.equal(hooks.HOSTS.grok.tools, true);
   });
@@ -345,6 +345,17 @@ describe("gemini", () => {
     const exchange = t.state("g1").exchanges[0];
     assert.equal(exchange.assistant, "All green.");
     assert.equal(exchange.work, "Commands run: `npm test`.");
+  });
+
+  it("names a key, not a sign-in it does not have, as what turns recall on", async () => {
+    const env = { ALEXEIN_API_KEY: "" };
+    const start = JSON.parse(await t.runAs("gemini", "session-start", { session_id: "g1" }, t.refuse, env));
+    const status = await t.runAs("gemini", "status", {}, t.refuse, env);
+    for (const said of [start.hookSpecificOutput.additionalContext, status]) {
+      assert.doesNotMatch(said, /gemini sign-in/);
+      assert.match(said, /a personal key in ALEXEIN_API_KEY \(or api_key in [^)]+hooks\.json\) turns it on/);
+    }
+    assert.match(status, /API key: not set\. The memory tools still work through their own sign-in; automatic recall and saving sessions need a personal key in ALEXEIN_API_KEY/);
   });
 });
 
@@ -453,8 +464,31 @@ describe("settings", () => {
   it("names in status where the key goes", async () => {
     await t.runAs("cursor", "session-start", {}, t.refuse, { ALEXEIN_API_KEY: "" });
     const out = await t.runAs("cursor", "status", {}, t.refuse, { ALEXEIN_API_KEY: "" });
-    assert.match(out, /Alexein for Cursor/);
+    assert.match(out, /Alexein for Grok Build\n/);
     assert.match(out, /ALEXEIN_API_KEY/);
+  });
+
+  it("says plainly in a fresh install's status whether it is signed in", async () => {
+    // Before any session start: no "unknown" key beside "Saving sessions: on".
+    const fresh = await t.runAs("openclaw", "status", {}, t.refuse, { ALEXEIN_API_KEY: "" });
+    assert.doesNotMatch(fresh, /unknown/);
+    assert.match(fresh, /- API key: not signed in\. /);
+    assert.match(fresh, /- Saving sessions: off \(needs a sign-in or an API key\)/);
+    assert.match(fresh, /- Automatic recall: off: \/alexein sign-in turns it on/);
+    const keyed = await t.runAs("codex", "status");
+    assert.doesNotMatch(keyed, /unknown/);
+    assert.match(keyed, /- API key: set; Alexein checks it when the next session starts\n/);
+    assert.match(keyed, /- Saving sessions: on\n/);
+  });
+
+  it("names cursor and grok as the console does: Grok Build, and Grok Build terminal", async () => {
+    // The console's sign-in card and the key's label (twin-memory-app lib/desktop/request.ts SIGN_IN_CLIENTS).
+    assert.equal(hooks.HOSTS.cursor.name, "Grok Build");
+    assert.equal(hooks.HOSTS.grok.name, "Grok Build terminal");
+    const env = { ALEXEIN_API_KEY: "", SSH_CONNECTION: "1 2 3 4", ALEXEIN_CONSOLE_URL: "http://127.0.0.1:9" };
+    assert.match(await t.runAs("cursor", "sign-in", {}, t.refuse, env), /^No browser can open here\. To sign in Grok Build to Alexein,/);
+    assert.match(await t.runAs("cursor", "status", {}, t.refuse, env), /^Alexein for Grok Build\n/);
+    assert.equal(hooks.addBody("c1", [{ n: 1, assistant: "Done." }], "", hooks.HOSTS.cursor).items[0].author.name, "Grok Build");
   });
 });
 
