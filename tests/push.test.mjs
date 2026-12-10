@@ -914,7 +914,9 @@ describe("sign-in", () => {
     t.env.ALEXEIN_SIGN_IN = "0";
     const said = await t.command("sign-in");
     assert.deepEqual(t.helpers, []);
-    assert.match(said, /^No browser can open here\. To sign in Claude Code to Alexein, open this address/);
+    // Chosen by the person at the desk: not "no browser can open here".
+    assert.match(said, /^Sign-in is set not to open a browser \(ALEXEIN_SIGN_IN=0\)\. To sign in Claude Code to Alexein, open this address/);
+    assert.doesNotMatch(said, /No browser can open here/);
   });
 
   it("opens the address with BROWSER where it is set", async () => {
@@ -931,6 +933,13 @@ describe("sign-in", () => {
     fs.rmSync(path.join(t.data, "signed-in.json"));
     assert.equal(await helper("claude-code", 0.3, null), "failed");
     assert.match(read(path.join(t.data, "sign-in.json")).detail, /no browser could be opened/);
+    // A whole path that is there, a space in it and all (C:\Program Files\… on Windows), is the opener itself.
+    const folder = path.join(t.tmp, "dir with space");
+    fs.mkdirSync(folder);
+    const opener = path.join(folder, "opener");
+    fs.writeFileSync(opener, `#!/bin/sh\nexec "${process.execPath}" "${visit}" "$1"\n`, { mode: 0o755 });
+    t.env.BROWSER = opener;
+    assert.equal(await helper("claude-code", 10, null), "signed in");
   });
 
   it("names OpenClaw's account in status as its plugin's filter for shared chats expects", async () => {
