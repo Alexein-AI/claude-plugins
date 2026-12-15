@@ -1,6 +1,6 @@
 {
   "name": "alexein",
-  "description": "Alexein for Claude Code: long-term memory shared across your sessions and apps",
+  "description": "Alexein for Claude Code. Memory layer for your AI agents, your apps, and you.",
   "owner": {
     "name": "Alexein",
     "email": "zainali@alexein.ai",
@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "alexein",
-      "description": "Connects Claude Code to your Alexein memory, so it can search what you have told it and save what it learns. Signs in once, through your browser, for the memory tools and the hooks alike.",
+      "description": "Memory layer for your AI agents, your apps, and you. Connects Claude Code to your Alexein memory, so it can search what you have told it and save what it learns. Signs in once, through your browser, for the memory tools and the hooks alike.",
       "source": "./plugins/alexein",
       "version": "0.3.8",
       "category": "productivity",
