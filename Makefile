@@ -28,8 +28,10 @@ sync:
 	@if [ -d ../sdk/integrations/cli-js ]; then mkdir -p ../sdk/integrations/cli-js/hooks && cp $(SCRIPT) ../sdk/integrations/cli-js/hooks/ && sed '/^name: memory$$/d' $(SKILL) > ../sdk/integrations/cli-js/hooks/memory-skill.md && sed '/^name: memory$$/d' $(SKILL) > ../sdk/integrations/cli-python/src/alexein_cli/memory-skill.md && echo "copied to ../sdk/integrations/cli-js/hooks"; fi
 
 # The ZIP uploaded to OpenAI's plugin submission portal, to update the Alexein AI listing in ChatGPT: the directory
-# plugin's root plugin.json, .app.json (the registered app), .mcp.json, skills and assets. Claude's own manifest stays out.
+# plugin's root plugin.json, mcp.json, skills and assets. mcp.json is the listed server as the portal has it live: the
+# portal refuses an update that adds, removes or replaces the server, and resets any auth setting mcp.json leaves out,
+# so its auth block carries every live setting (the portal's MCP tab lists them), not only what the 1.0.1 export held.
 chatgpt-zip:
 	@mkdir -p dist && rm -f dist/alexein-ai-chatgpt.zip
-	cd plugins/alexein-ai && zip -qr ../../dist/alexein-ai-chatgpt.zip plugin.json .app.json .mcp.json skills assets
+	cd plugins/alexein-ai && zip -qr ../../dist/alexein-ai-chatgpt.zip plugin.json mcp.json skills assets
 	@unzip -l dist/alexein-ai-chatgpt.zip

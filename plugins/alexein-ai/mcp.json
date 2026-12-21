@@ -1,0 +1,44 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "alexein": {
+      "type": "streamable-http",
+      "url": "https://api.alexein.ai/v1/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "client": {
+              "mode": "dcr"
+            },
+            "authorizationUrl": "https://memory.alexein.ai/api/auth/oauth2/authorize",
+            "tokenUrl": "https://memory.alexein.ai/api/auth/oauth2/token",
+            "registrationUrl": "https://memory.alexein.ai/api/auth/oauth2/register",
+            "defaultScopes": [
+              "memory:read",
+              "memory:write",
+              "offline_access"
+            ],
+            "baseScopes": [],
+            "scopesSupported": [
+              "memory:read",
+              "memory:write",
+              "offline_access"
+            ],
+            "revocationUrl": "https://memory.alexein.ai/api/auth/oauth2/revoke",
+            "resource": "https://api.alexein.ai/v1/mcp",
+            "tokenEndpointAuthMethodsSupported": [
+              "client_secret_basic",
+              "client_secret_post",
+              "none",
+              "private_key_jwt"
+            ],
+            "authorizationServerBase": "https://memory.alexein.ai/api/auth",
+            "authorizationResponseIssParameterSupported": true,
+            "oidcEnabled": false
+          }
+        }
+      }
+    }
+  }
+}

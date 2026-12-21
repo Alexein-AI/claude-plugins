@@ -1,45 +1,110 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "alexein-ai",
-  "version": "1.1.0",
-  "description": "Memory layer for your AI agents, your apps, and you. ChatGPT and Claude search your Alexein memory before they answer and save almost everything you tell them, so every app you use knows what you told the others.",
+  "version": "1.2.1",
+  "description": "Memory layer for your AI agents, your apps, and you. In ChatGPT, it searches your memory before answering anything about you and saves almost everything you tell it, across chats and apps.",
   "author": {
     "name": "Alexein AI",
     "email": "zainali@alexein.ai",
     "url": "https://alexein.ai"
   },
-  "homepage": "https://docs.alexein.ai/mcp",
-  "repository": "https://github.com/Alexein-AI/claude-plugins",
-  "license": "MIT",
+  "homepage": "https://alexein.ai",
   "keywords": [
     "memory",
-    "mcp",
-    "alexein"
+    "notes",
+    "personal",
+    "productivity"
   ],
   "extensions": {
     "com.openai": {
-      "apps": "./.app.json",
-      "onboardingSkill": "./skills/setup/SKILL.md",
       "interface": {
         "displayName": "Alexein AI",
-        "shortDescription": "Your memory across every AI app",
-        "longDescription": "Alexein is your own memory, shared by every AI app you use. ChatGPT searches it before it answers anything about you, your work or your plans, and saves what you tell it as you go: preferences, people, plans, decisions and small details. Claude, your coding agents and your other apps read the same memory, so you never repeat yourself when you switch. You can see and erase anything saved in the Alexein app.",
+        "shortDescription": "Memory across your chats",
+        "longDescription": "Alexein is the memory layer for your AI agents, your apps, and you, shared across sessions and apps. Connected to ChatGPT, it lets ChatGPT search what you have told it before - your preferences, the people and projects in your life, past decisions and plans - and save what you tell it as you talk, small details too, so the next chat, and your other apps, pick up where this one left off. On install, a short setup checks that saving and searching work.\n\nSearching is read-only. Saving adds to your memory, or updates what was saved, and never deletes; you choose read-only or read-and-save when you connect. Everything saved can be seen, downloaded and erased in the Alexein app, under Personal memory, and you can disconnect ChatGPT there at any time.\n\nAlexein can also bring in what you choose from Gmail, Slack, Google Drive, GitHub and other accounts you connect in the Alexein app, so ChatGPT can answer from them too. Your memory is yours alone: it is never sold, used for advertising or used to train models.",
         "developerName": "Alexein AI",
         "category": "Productivity",
         "capabilities": [
-          "Read",
-          "Write"
+          "Search your memory",
+          "Save what you share"
         ],
         "websiteURL": "https://alexein.ai",
+        "supportURL": "https://docs.alexein.ai/mcp/troubleshooting",
         "privacyPolicyURL": "https://alexein.ai/legal/privacy",
         "termsOfServiceURL": "https://alexein.ai/legal/terms",
         "defaultPrompt": [
           "What do you remember about me?",
-          "What did I decide last week, and what is still open?",
-          "Remember that I prefer short answers with the code first."
+          "Remember that I prefer window seats.",
+          "What's on my to-do list?"
         ],
-        "composerIcon": "./assets/icon.png",
-        "logo": "./assets/icon.png"
+        "logo": "./assets/logo.png"
+      },
+      "onboardingSkill": "./skills/setup/SKILL.md",
+      "publication": {
+        "release_notes": "Saves what you share in fewer, fuller items, in one save per exchange: related details as a short paragraph, and a draft, email or document you share whole beside the facts in it."
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Recall a preference",
+              "prompt": "What do you remember about how I like my coffee?",
+              "tools_triggered": "memory_search",
+              "expected_behavior": "Answers from memory: an oat-milk flat white, no sugar."
+            },
+            {
+              "description": "Recall a person and a plan",
+              "prompt": "When is my sister's birthday, and what did I plan to get her?",
+              "tools_triggered": "memory_search",
+              "expected_behavior": "Answers 14 March for Mara, and the gift idea: a pottery class in Hackney."
+            },
+            {
+              "description": "Follow a decision that changed",
+              "prompt": "What did I decide about the Lisbon offsite?",
+              "tools_triggered": "memory_search",
+              "expected_behavior": "Says it moved from late April to the second week of May, at the Alfama loft, giving the newer decision as current."
+            },
+            {
+              "description": "Save something new",
+              "prompt": "Remember that I've switched to running in the mornings, before work.",
+              "tools_triggered": "memory_add",
+              "expected_behavior": "Saves the change to memory and confirms; a later search returns it."
+            },
+            {
+              "description": "List open to-dos",
+              "prompt": "What's on my to-do list?",
+              "tools_triggered": "memory_search",
+              "expected_behavior": "Lists replying to Priya about the design review and booking the dentist."
+            },
+            {
+              "description": "Save a passing detail without being asked",
+              "prompt": "I'm flying to Lisbon on Friday for the offsite.",
+              "tools_triggered": "memory_add",
+              "expected_behavior": "Saves the trip and its date to memory as it answers, without being asked to remember it."
+            },
+            {
+              "description": "Save a shared draft in one call",
+              "prompt": "Here's my draft email to Bill asking for a 30-minute intro call with our team: Hi Bill, we're building Alexein, a memory layer for AI agents...",
+              "tools_triggered": "memory_add",
+              "expected_behavior": "Saves the draft as one document item and, in the same call, notes that they are writing to Bill to ask for an intro call."
+            }
+          ],
+          "negative": [
+            {
+              "description": "General knowledge needs no memory",
+              "prompt": "What is the capital of France?"
+            },
+            {
+              "description": "Deleting is not offered through ChatGPT",
+              "prompt": "Delete everything you remember about me."
+            },
+            {
+              "description": "Sending email is not something Alexein does",
+              "prompt": "Email Priya my feedback on the design review."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "Alexein does not sell products or process payments in ChatGPT."
       }
     }
   }
