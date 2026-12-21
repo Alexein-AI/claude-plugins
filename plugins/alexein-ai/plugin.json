@@ -1,0 +1,46 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "alexein-ai",
+  "version": "1.1.0",
+  "description": "Memory layer for your AI agents, your apps, and you. ChatGPT and Claude search your Alexein memory before they answer and save almost everything you tell them, so every app you use knows what you told the others.",
+  "author": {
+    "name": "Alexein AI",
+    "email": "zainali@alexein.ai",
+    "url": "https://alexein.ai"
+  },
+  "homepage": "https://docs.alexein.ai/mcp",
+  "repository": "https://github.com/Alexein-AI/claude-plugins",
+  "license": "MIT",
+  "keywords": [
+    "memory",
+    "mcp",
+    "alexein"
+  ],
+  "extensions": {
+    "com.openai": {
+      "apps": "./.app.json",
+      "onboardingSkill": "./skills/setup/SKILL.md",
+      "interface": {
+        "displayName": "Alexein AI",
+        "shortDescription": "Your memory across every AI app",
+        "longDescription": "Alexein is your own memory, shared by every AI app you use. ChatGPT searches it before it answers anything about you, your work or your plans, and saves what you tell it as you go: preferences, people, plans, decisions and small details. Claude, your coding agents and your other apps read the same memory, so you never repeat yourself when you switch. You can see and erase anything saved in the Alexein app.",
+        "developerName": "Alexein AI",
+        "category": "Productivity",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://alexein.ai",
+        "privacyPolicyURL": "https://alexein.ai/legal/privacy",
+        "termsOfServiceURL": "https://alexein.ai/legal/terms",
+        "defaultPrompt": [
+          "What do you remember about me?",
+          "What did I decide last week, and what is still open?",
+          "Remember that I prefer short answers with the code first."
+        ],
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}

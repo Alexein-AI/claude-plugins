@@ -1,4 +1,5 @@
 ---
+name: memory
 description: "How to use Alexein, this person's long-term memory, through its memory tools: when to search before answering, asking or choosing a default; which tool reads what; and what to save as you go. Use it whenever a task touches the person, their work, their team, their projects or their past decisions, and whenever they tell you anything about themselves, their work or their life, small details too: save almost everything."
 ---
 
