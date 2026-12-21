@@ -2,7 +2,7 @@
   "name": "alexein-ai",
   "displayName": "Alexein AI",
   "description": "Memory layer for your AI agents, your apps, and you. In Claude and Claude Code, it searches what you have told it before answering and saves what it learns, across chats, sessions and apps. Signs in once, through your browser.",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "author": {
     "name": "Alexein AI",
     "email": "zainali@alexein.ai",
