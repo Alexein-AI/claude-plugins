@@ -22,10 +22,10 @@ sync:
 	@for repo in copilot-plugin cursor-plugin antigravity-plugin opencode-plugin openclaw-plugin; do \
 	  if [ -d ../$$repo ]; then mkdir -p ../$$repo/scripts && cp $(SCRIPT) ../$$repo/scripts/ && echo "copied to ../$$repo"; fi; \
 	done
-	@for repo in opencode-plugin openclaw-plugin; do \
+	@for repo in opencode-plugin openclaw-plugin copilot-plugin cursor-plugin antigravity-plugin; do \
 	  if [ -d ../$$repo ]; then mkdir -p ../$$repo/skills/alexein-memory && sed 's/^name: memory$$/name: alexein-memory/' $(SKILL) > ../$$repo/skills/alexein-memory/SKILL.md && echo "skill copied to ../$$repo"; fi; \
 	done
-	@if [ -d ../sdk/integrations/cli-js ]; then mkdir -p ../sdk/integrations/cli-js/hooks && cp $(SCRIPT) ../sdk/integrations/cli-js/hooks/ && cp $(SKILL) ../sdk/integrations/cli-js/hooks/memory-skill.md && echo "copied to ../sdk/integrations/cli-js/hooks"; fi
+	@if [ -d ../sdk/integrations/cli-js ]; then mkdir -p ../sdk/integrations/cli-js/hooks && cp $(SCRIPT) ../sdk/integrations/cli-js/hooks/ && sed '/^name: memory$$/d' $(SKILL) > ../sdk/integrations/cli-js/hooks/memory-skill.md && sed '/^name: memory$$/d' $(SKILL) > ../sdk/integrations/cli-python/src/alexein_cli/memory-skill.md && echo "copied to ../sdk/integrations/cli-js/hooks"; fi
 
 # The ZIP uploaded to OpenAI's plugin submission portal, to update the Alexein AI listing in ChatGPT: the directory
 # plugin's root plugin.json, .app.json (the registered app), .mcp.json, skills and assets. Claude's own manifest stays out.
