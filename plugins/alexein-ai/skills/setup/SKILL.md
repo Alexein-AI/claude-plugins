@@ -12,8 +12,8 @@ the others can read. Set it up in this conversation, in this order, and keep eac
 
 2. **Check that it works.** Save one harmless fact with `memory_add`: "I set up Alexein in this app today", with
    `author: {"self": true}` and `role: "user"`. Then call `memory_search` with "What do I use Alexein for?". If a
-   tool is missing or returns an error, quote the error word for word, point them to
-   https://docs.alexein.ai/mcp/troubleshooting, and stop here.
+   tool is missing or returns an error, quote the error word for word, point them to the Troubleshooting page of
+   the Alexein docs, and stop here.
 
 3. **Saves without a prompt each time.** If this app asked them to approve that save, tell them to choose
    **Always allow** for Alexein (in ChatGPT, or **Allow low-risk tools** under the app's settings), so saving does
