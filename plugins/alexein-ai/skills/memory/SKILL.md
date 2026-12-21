@@ -1,7 +1,13 @@
 ---
 name: memory
-description: "How to use Alexein, this person's long-term memory, through its memory tools: when to search before answering, asking or choosing a default; which tool reads what; and what to save as you go. Use it when the person asks for help with their own work: writing, reviewing or comparing an email, draft, pitch or document; a plan or decision; or anything naming their company, product, people, numbers or results. Also whenever a task touches the person, their work, their team, their projects or their past decisions, and whenever they share something about themselves, their work or their life, small details too."
+description: "Alexein is this person's memory across every app they use. Use this skill when the person talks about their work, company, product, projects, plans or people; asks you to write, review or compare anything of theirs, such as an email, draft, pitch or document, including one they paste, or a plan or decision; or tells you something about themselves, small details too. It says how to search their memory before you answer, and how to save what they tell you in the same turn."
 ---
+
+In every conversation about this person or their work, do two things:
+
+1. **Search first.** Call `memory_search` before you answer, even when you think you already know.
+2. **Save in the same turn.** When they tell you something new - what they are working on, a plan, a decision,
+   a preference, a person, a date, a number - save it with `memory_add` before you finish your reply, in one call.
 
 Alexein is this person's own memory, shared by every app they connected: what they and the people they work with
 said, decided and did, in mail, chat, code, documents and earlier sessions with you. The memory tools are
