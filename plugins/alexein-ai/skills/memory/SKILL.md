@@ -49,8 +49,8 @@ preferences, plans, decisions, conventions, people, names, dates, numbers, versi
 and how it went. Small details and passing mentions count too. When unsure whether something is worth saving,
 save it.
 
-- One fact per item, as a short note in their words. Save what comes up together in one call, with several
-  items, not one call a fact.
+- One item per thing they told you: a single fact, or related details together as a short paragraph in their
+  words. Save what comes up together in one call, not one call a fact.
 - When they share a draft, email or document, save it in that same call: the text as one item with
   `kind: "document"`, and as notes what it tells you about them and their work (what they are writing, to whom
   and why, and the new facts in it).
