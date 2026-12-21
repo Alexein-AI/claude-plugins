@@ -6,7 +6,9 @@ test:
 
 # The tests, and Claude Code's own check of the plugin and the marketplace.
 check: test
+	cmp $(SKILL) plugins/alexein-ai/$(SKILL:plugins/alexein/%=%)
 	claude plugin validate ./plugins/alexein
+	claude plugin validate ./plugins/alexein-ai
 	claude plugin validate .
 
 # The other agents' plugins, and @alexein/cli, carry a copy of the hooks script: copy it into those
@@ -16,6 +18,7 @@ check: test
 SCRIPT := plugins/alexein/scripts/alexein_hooks.mjs
 SKILL := plugins/alexein/skills/memory/SKILL.md
 sync:
+	@cp $(SKILL) plugins/alexein-ai/skills/memory/SKILL.md
 	@for repo in copilot-plugin cursor-plugin antigravity-plugin opencode-plugin openclaw-plugin; do \
 	  if [ -d ../$$repo ]; then mkdir -p ../$$repo/scripts && cp $(SCRIPT) ../$$repo/scripts/ && echo "copied to ../$$repo"; fi; \
 	done
