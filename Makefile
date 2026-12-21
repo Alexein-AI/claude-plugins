@@ -6,7 +6,7 @@ test:
 
 # The tests, and Claude Code's own check of the plugin and the marketplace.
 check: test
-	cmp $(SKILL) plugins/alexein-ai/$(SKILL:plugins/alexein/%=%)
+	cmp $(SKILL) chatgpt/skills/memory/SKILL.md
 	claude plugin validate ./plugins/alexein
 	claude plugin validate ./plugins/alexein-ai
 	claude plugin validate .
@@ -18,7 +18,7 @@ check: test
 SCRIPT := plugins/alexein/scripts/alexein_hooks.mjs
 SKILL := plugins/alexein/skills/memory/SKILL.md
 sync:
-	@cp $(SKILL) plugins/alexein-ai/skills/memory/SKILL.md
+	@cp $(SKILL) chatgpt/skills/memory/SKILL.md
 	@for repo in copilot-plugin cursor-plugin antigravity-plugin opencode-plugin openclaw-plugin; do \
 	  if [ -d ../$$repo ]; then mkdir -p ../$$repo/scripts && cp $(SCRIPT) ../$$repo/scripts/ && echo "copied to ../$$repo"; fi; \
 	done
@@ -28,13 +28,14 @@ sync:
 	@if [ -d ../sdk/integrations/cli-js ]; then mkdir -p ../sdk/integrations/cli-js/hooks && cp $(SCRIPT) ../sdk/integrations/cli-js/hooks/ && sed '/^name: memory$$/d' $(SKILL) > ../sdk/integrations/cli-js/hooks/memory-skill.md && sed '/^name: memory$$/d' $(SKILL) > ../sdk/integrations/cli-python/src/alexein_cli/memory-skill.md && echo "copied to ../sdk/integrations/cli-js/hooks"; fi
 
 # The ZIP uploaded to OpenAI's plugin submission portal, to update the Alexein AI listing in ChatGPT: chatgpt/'s
-# plugin.json, mcp.json and assets, and the directory plugin's skills. mcp.json is the listed server as the portal has
+# plugin.json, mcp.json, assets and skills. Its skills say to save almost everything, unasked; the Claude
+# directory plugin's own (plugins/alexein-ai/skills) say to save each new thing as you go, with no setup step that
+# turns off approvals or writes the app's memory: Claude's directory refused v1.2.2 as needing a person's approval. mcp.json is the listed server as the portal has
 # it live: the portal refuses an update that adds, removes or replaces the server, and resets any auth setting it
 # leaves out, so its auth block carries every live setting (the portal's MCP tab lists them). ChatGPT's files live
 # outside plugins/alexein-ai because Claude's directory refuses an update that adds an image, or a text naming one,
 # to the plugin it lists (v1.1.0, 2026-12-21).
 chatgpt-zip:
 	@mkdir -p dist && rm -f dist/alexein-ai-chatgpt.zip
-	cd chatgpt && zip -qr ../dist/alexein-ai-chatgpt.zip plugin.json mcp.json assets
-	cd plugins/alexein-ai && zip -qr ../../dist/alexein-ai-chatgpt.zip skills
+	cd chatgpt && zip -qr ../dist/alexein-ai-chatgpt.zip plugin.json mcp.json assets skills
 	@unzip -l dist/alexein-ai-chatgpt.zip
