@@ -49,7 +49,11 @@ preferences, plans, decisions, conventions, people, names, dates, numbers, versi
 and how it went. Small details and passing mentions count too. When unsure whether something is worth saving,
 save it.
 
-- One fact per item, as a short note in their words. Several items in one call is fine.
+- One fact per item, as a short note in their words. Save what comes up together in one call, with several
+  items, not one call a fact.
+- When they share a draft, email or document, save it in that same call: the text as one item with
+  `kind: "document"`, and as notes what it tells you about them and their work (what they are writing, to whom
+  and why, and the new facts in it).
 - Send `author: {"self": true}` and `role: "user"` on what the person says themselves, and `author` with the
   name of whoever else said it (a colleague, an email's sender).
 - Give each item an `id`. Send the same `id` again only to correct that statement. When something changes, save
