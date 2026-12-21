@@ -1,6 +1,6 @@
 ---
 name: memory
-description: "How to use Alexein, this person's long-term memory, through its memory tools: when to search before answering, asking or choosing a default; which tool reads what; and what to save as you go. Use it whenever a task touches the person, their work, their team, their projects or their past decisions, and whenever they share something about themselves, their work or their life, small details too."
+description: "How to use Alexein, this person's long-term memory, through its memory tools: when to search before answering, asking or choosing a default; which tool reads what; and what to save as you go. Use it when the person asks for help with their own work: writing, reviewing or comparing an email, draft, pitch or document; a plan or decision; or anything naming their company, product, people, numbers or results. Also whenever a task touches the person, their work, their team, their projects or their past decisions, and whenever they share something about themselves, their work or their life, small details too."
 ---
 
 Alexein is this person's own memory, shared by every app they connected: what they and the people they work with
