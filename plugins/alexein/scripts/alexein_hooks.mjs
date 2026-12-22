@@ -47,7 +47,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const VERSION = "0.3.12";
+export const VERSION = "0.3.13";
 export const DEFAULT_API = "https://api.alexein.ai";
 // A personal key reaches its member's own memory under this app user name (the console's
 // "X-Alexein-User: me").
@@ -197,6 +197,8 @@ export const io = {
  * ALEXEIN_ASK_CATCH is ignored there. `commands`: what its own commands for this script's begin
  * with (`/alexein:` of `/alexein:status`); without them, the script is named as a shell runs it.
  * `away`: its person talks to it from elsewhere, so no browser is opened where it runs (`nearby`).
+ * `suggest`: its hooks bind a session to its repositories, so its memory tools offer `memory_suggest`
+ * (Offer to the team); elsewhere the tool is not listed.
  */
 function host(id, name, options = {}) {
   return {
@@ -220,6 +222,7 @@ function host(id, name, options = {}) {
     // agent's own MCP start-up timeout (Claude Code 30 s; Codex 10 s; Cursor and Copilot document
     // none, so Codex's).
     mcpWait: options.mcpWait ?? 8,
+    suggest: options.suggest ?? false,
   };
 }
 
@@ -234,6 +237,7 @@ export const HOSTS = Object.fromEntries(
       editContext: "pre",
       tools: true,
       mcpWait: 20,
+      suggest: true,
     }),
     host("copilot", "GitHub Copilot", {
       // Its hooks are given COPILOT_PLUGIN_DATA and its MCP servers PLUGIN_DATA: the same folder.
@@ -586,6 +590,9 @@ export class Config {
     this.refused = refusal(this);
     [this.recallEvery, this.recallEdit, this.askCatch, this.sessionProfile] = FLAGS.map((name) => flag(env[name], FLAG_DEFAULTS[name]));
     this.askCatch = this.askCatch && this.host.askCatch;
+    // ALEXEIN_SUGGEST=0: no session is sent back to offer facts to the team, and no count of offers
+    // waiting is shown. The tool itself stays (it shares nothing).
+    this.suggest = flag(env.ALEXEIN_SUGGEST, true);
   }
 
   /** Whether this run may call the API at all: with a key the API said is personal, and has not
@@ -929,8 +936,11 @@ export async function sessionStart(cfg, hook) {
   if (cfg.paused) return [cfg.host.lines ? LINES : "", ""];
   if (!cfg.signedOut) {
     const lines = cfg.host.lines ? LINES : "";
-    const profile = cfg.online && cfg.sessionProfile ? await profileFor(cfg, HOOK_CHARS - lines.length - 1) : "";
-    return [[lines, profile].filter(Boolean).join("\n\n"), ""];
+    const [profile, waiting] = await Promise.all([
+      cfg.online && cfg.sessionProfile ? profileFor(cfg, HOOK_CHARS - lines.length - 1) : "",
+      suggestStart(cfg),
+    ]);
+    return [[lines, profile].filter(Boolean).join("\n\n"), waiting];
   }
   const opened = autoSignIn(cfg, hook);
   if (!cfg.host.lines) return ["", ""];
@@ -1414,6 +1424,7 @@ async function editRecall(cfg, hook) {
 
 /** PreToolUse on an edit (Claude Code): the file's memory, as context only. */
 async function preTool(cfg, hook) {
+  await suggestHand(cfg, hook);
   return cfg.host.editContext === "pre" ? editRecall(cfg, hook) : "";
 }
 
@@ -1878,6 +1889,310 @@ function textOf(content) {
       .map((block) => text(block.text))
       .join("\n");
   return "";
+}
+
+// ---------------------------------------------------------------------------------------------
+// Offer to the team (memory_suggest). A session in a GitHub repository (its folder, or one a command
+// went to with `cd` or `git -C`) that commits or opens a pull request is sent back once to offer what
+// it settled about that repository. Each offer waits in the person's own memory until they share it
+// in My memory; the tool shares nothing. Before an offer leaves this computer it is checked: about a
+// repository this session works in, holding no secret, and not restating a line memory showed this
+// session, which may come from a conversation the team never saw.
+
+const SUGGEST = "memory_suggest";
+const TOOLS = "tools.json"; // whether Alexein's server listed memory_suggest when the memory tools last asked
+const HANDED = "suggest"; // a memory_suggest call's session and repositories, from its PreToolUse
+const ASKED = "suggest-asked.json"; // when a session start last asked how many offers wait
+const SUGGEST_DIRS = 20; // folders a session's commands went to, kept
+const SEEN_MAX = 200; // lines memory showed, kept per session
+const SEEN_CHARS = 500;
+const HANDED_STALE = 600; // seconds: a call's hand-off its server never took
+const GIT_WAIT = 1000; // milliseconds for git to name a folder's remotes
+const LIST_WAIT = 1.5;
+export const RESTATES = 0.6; // share of an offer's topic words found in one line memory showed
+export const SUGGEST_REASON =
+  "If this session settled a decision, convention or fact about {repos} that the team should know," +
+  " or found something the person agreed with, offer up to 3 with memory_suggest, one sentence each," +
+  " from this session only, nothing about people. Otherwise just stop.";
+
+/** Whether this session's repositories and the lines memory showed it are kept: in an agent whose
+ *  hooks bind them, with a personal key Alexein accepts, the memory tools allowed to save, and not
+ *  paused. ALEXEIN_SUGGEST=0 keeps them too: the tool still works when asked. */
+const binding = (cfg) => cfg.host.suggest && cfg.online && cfg.toolsSave && !cfg.paused;
+/** Whether a session is sent back to offer, and told how many offers wait: unless ALEXEIN_SUGGEST=0. */
+const suggesting = (cfg) => binding(cfg) && cfg.suggest;
+
+/** Whether Alexein's server listed memory_suggest when the memory tools last asked; an older one does not. */
+export const suggestListed = (cfg) => asObject(readJson(path.join(cfg.data, TOOLS), {})).suggest === true;
+
+/** owner/name of a GitHub remote's address, in each form git takes; "" for any other host. */
+export function githubRepo(url) {
+  const found =
+    /^(?:(?:https?|ssh|git|git\+ssh|ssh\+git):\/\/(?:[^@/\s]+@)?github\.com(?::\d+)?\/|(?:[^@/\s:]+@)?github\.com:)([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i.exec(
+      text(url).trim(),
+    );
+  return found && ![".", ".."].includes(found[2]) ? `${found[1]}/${found[2]}` : "";
+}
+
+/** The GitHub repositories of these folders, from the remotes git has for them here: nothing is
+ *  asked of GitHub. */
+export function boundRepos(dirs) {
+  const found = new Map();
+  for (const dir of new Set(dirs.filter(Boolean))) {
+    let said;
+    try {
+      said = execFileSync("git", ["-C", dir, "config", "--get-regexp", String.raw`^remote\..+\.url$`], {
+        encoding: "utf8",
+        timeout: GIT_WAIT,
+        stdio: ["ignore", "pipe", "ignore"],
+        windowsHide: true,
+      });
+    } catch {
+      continue; // not a repository, or one with no remote
+    }
+    for (const line of said.split("\n")) {
+      const repo = githubRepo(line.trim().split(/\s+/)[1]);
+      if (repo && !found.has(repo.toLowerCase())) found.set(repo.toLowerCase(), repo);
+    }
+  }
+  return [...found.values()].sort();
+}
+
+const WORD = String.raw`("[^"]*"|'[^']*'|[^\s;&|()]+)`;
+const CD = new RegExp(String.raw`(?:^|[\s;&|(])(?:cd|pushd)\s+` + WORD, "g");
+const GIT_C = new RegExp(String.raw`\bgit\s+(?:-c\s+\S+\s+|--[\w-]+(?:=\S+)?\s+)*-C\s+` + WORD, "g");
+const COMMITS =
+  /\bgit\s+(?:-[Cc]\s+(?:"[^"]*"|'[^']*'|\S+)\s+|--[\w-]+(?:=\S+)?\s+)*commit\b|\bgh\s+pr\s+(?:create|merge)\b/;
+
+/** The folders a command goes to with `cd` (or `pushd`) and `git -C`, from `cwd`. */
+export function commandDirs(command, cwd) {
+  const dirs = [];
+  for (const pattern of [CD, GIT_C]) {
+    for (const found of text(command).matchAll(pattern)) {
+      let dir = found[1].replace(/^(["'])(.*)\1$/, "$2");
+      if (!dir || dir === "-" || dir.includes("$")) continue;
+      if (dir === "~" || dir.startsWith("~/")) dir = path.join(os.homedir(), dir.slice(1));
+      if (!path.isAbsolute(dir) && !cwd) continue;
+      dirs.push(path.resolve(cwd || "/", dir));
+    }
+  }
+  return dirs;
+}
+
+/** Whether a command commits or opens or merges a pull request. */
+export const commits = (command) => COMMITS.test(text(command));
+
+/** Every string in a tool's answer, whatever its shape; one holding JSON is read as JSON. */
+function strings(value, out = []) {
+  if (typeof value === "string") {
+    const json = /^\s*[[{]/.test(value) ? readJsonText(value) : undefined;
+    if (json === undefined) out.push(value);
+    else strings(json, out);
+  } else if (Array.isArray(value)) {
+    for (const v of value) strings(v, out);
+  } else if (isObject(value)) {
+    for (const v of Object.values(value)) strings(v, out);
+  }
+  return out;
+}
+
+function readJsonText(raw) {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
+/** What memory showed, as lines to check offers against: secrets taken out, and the session start's
+ *  fixed lines, which hold nothing of anyone's, left out. */
+export function seenLines(said) {
+  const fixed = new Set(LINES.split("\n"));
+  return text(said)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length >= 20 && !fixed.has(line))
+    .map((line) => stripSecrets(line).slice(0, SEEN_CHARS));
+}
+
+/** Whether an offer restates a line memory showed: RESTATES of its topic words in that one line. */
+export function restates(said, seen) {
+  const wanted = terms(said);
+  if (wanted.size < 2) return false;
+  return (Array.isArray(seen) ? seen : []).some((line) => overlap(wanted, text(line)) / wanted.size >= RESTATES);
+}
+
+/** The session's offer state (`suggest` in its state file), changed under its lock. */
+async function suggestState(cfg, sid, change) {
+  const [statePath, , lockPath] = paths(cfg, sid);
+  return locked(lockPath, () => {
+    const state = load(statePath);
+    const kept = asObject(state.suggest);
+    change(kept);
+    state.suggest = kept;
+    writeJson(statePath, state);
+  });
+}
+
+const suggestOf = (cfg, sid) => asObject(load(paths(cfg, sid)[0]).suggest);
+const dirsOf = (kept) => (Array.isArray(kept.dirs) ? kept.dirs.map(String) : []);
+
+async function keepSeen(cfg, sid, lines) {
+  if (!lines.length) return;
+  await suggestState(cfg, sid, (kept) => {
+    kept.seen = [...(Array.isArray(kept.seen) ? kept.seen : []), ...lines].slice(-SEEN_MAX);
+  });
+}
+
+/** A prompt begins a turn: a commit counts in its own turn only. */
+async function suggestPrompt(cfg, hook) {
+  const sid = sessionName(hook);
+  if (binding(cfg) && suggestOf(cfg, sid).committed) await suggestState(cfg, sid, (kept) => (kept.committed = false));
+}
+
+/** After a tool: the folders a command went to and whether it committed or opened a pull request; or
+ *  the lines a memory read showed. */
+async function suggestTool(cfg, hook, failed) {
+  if (!binding(cfg)) return;
+  const sid = sessionName(hook);
+  const name = text(hook.tool_name);
+  const read = MEMORY_TOOL.exec(name);
+  if (read && MEMORY_READS.has(read[1])) {
+    await keepSeen(cfg, sid, seenLines(strings(hook.tool_response).join("\n")));
+    return;
+  }
+  if (!SHELL_TOOLS.has(name)) return;
+  let command = first(...COMMAND_KEYS.map((k) => asObject(hook.tool_input)[k])) ?? "";
+  if (Array.isArray(command)) command = command.map(String).join(" ");
+  const dirs = commandDirs(command, text(hook.cwd));
+  const committed = !failed && commits(command);
+  if (!dirs.length && !committed) return;
+  await suggestState(cfg, sid, (kept) => {
+    kept.dirs = [...new Set([...dirsOf(kept), ...dirs])].slice(-SUGGEST_DIRS);
+    if (committed) kept.committed = true;
+  });
+}
+
+const callMark = (given) => createHash("sha256").update(stable(asObject(given)), "utf8").digest("hex").slice(0, 32);
+
+/** Before a memory_suggest call (PreToolUse): its session and the session's repositories, handed to
+ *  the memory tools' server, which finds them by the call's arguments. */
+async function suggestHand(cfg, hook) {
+  if (!cfg.host.suggest || MEMORY_TOOL.exec(text(hook.tool_name))?.[1] !== SUGGEST) return;
+  const sid = sessionName(hook);
+  const repos = boundRepos([text(hook.cwd), ...dirsOf(suggestOf(cfg, sid))]);
+  writeJson(path.join(cfg.dir(HANDED), `${callMark(hook.tool_input)}.json`), { sid, repos, at: now() });
+}
+
+/**
+ * A memory_suggest call checked before it leaves: [why it is refused, null], or ["", {sid,
+ * arguments}] with each item's repository and the session filled in. Refused, nothing is sent: a
+ * call with no session handed on, an item about a repository this session does not work in, one
+ * holding what looks like a secret, or one that restates a line memory showed this session.
+ */
+export function suggestCall(cfg, given) {
+  const folder = cfg.dir(HANDED);
+  const file = path.join(folder, `${callMark(given)}.json`);
+  const handed = asObject(readJson(file, {}));
+  drop(file);
+  for (const stale of listed(folder, ".json")) if (Date.now() / 1000 - mtime(stale) > HANDED_STALE) drop(stale);
+  const sid = text(handed.sid);
+  if (!sid) return ["Offers to the team come from a session's own work, and this call came from none. Nothing was sent.", null];
+  const items = given.items;
+  if (!Array.isArray(items) || !items.length || !items.every((item) => isObject(item) && typeof item.text === "string"))
+    return ["memory_suggest takes items, each with text, kind and repo. Nothing was sent.", null];
+  const repos = (Array.isArray(handed.repos) ? handed.repos : []).map(String);
+  const bound = new Map(repos.map((repo) => [repo.toLowerCase(), repo]));
+  const seen = suggestOf(cfg, sid).seen;
+  const why = [];
+  const sent = items.map((item, i) => {
+    const it = items.length > 1 ? `Item ${i + 1}` : "It";
+    const named = text(item.repo).trim();
+    let repo = named ? githubRepo(named) || githubRepo(`https://github.com/${named}`) || named : "";
+    if (!repo && repos.length === 1) repo = repos[0];
+    const here = bound.get(repo.toLowerCase());
+    if (!repos.length) why.push(`${it} cannot be offered: this session works in no GitHub repository.`);
+    else if (!repo) why.push(`${it} names no repository: one of ${repos.join(", ")}.`);
+    else if (!here) why.push(`${it} is about ${repo}, which this session does not work in (${repos.join(", ")}).`);
+    else if (stripSecrets(item.text) !== item.text) why.push(`${it} holds what looks like a password, key or token.`);
+    else if (restates(item.text, seen)) why.push(`${it} restates what memory showed in this session; offer only what this session settled.`);
+    return { ...item, repo: here ?? repo };
+  });
+  if (why.length) return [`${why.join(" ")} Nothing was sent.`, null];
+  return ["", { sid, arguments: { ...given, items: sent, session: `${cfg.host.id}-${sid}` } }];
+}
+
+/** How many offers wait, from memory_suggest's answer, kept for the session's next stop to say. */
+async function suggestWaiting(cfg, sid, answers) {
+  for (const answer of answers) {
+    const result = asObject(answer.result);
+    if (result.isError) continue;
+    const said = strings(result.content).join("\n");
+    const structured = asObject(result.structuredContent).waiting;
+    const count = Number.isInteger(structured) ? structured : Number.parseInt((/(\d+) waiting to share/.exec(said) ?? [])[1], 10);
+    if (!Number.isInteger(count)) continue;
+    const url = (/https?:\/\/[^\s)"']+\/memory\/sharing\b/.exec(said) ?? [""])[0];
+    await suggestState(cfg, sid, (kept) => {
+      kept.waiting = count;
+      kept.url = usableApi(url) ? url : "";
+    });
+  }
+}
+
+/** The line for the person: how many offers wait to be shared, and where. */
+export function waitingLine(cfg, count, url = "") {
+  const console_ = consoleUrl(cfg);
+  const where = url || (console_ ? `${console_}/memory/sharing` : "");
+  const what = count === 1 ? "1 suggestion to share is waiting" : `${count} suggestions to share are waiting`;
+  return `Alexein: ${what}` + (where ? `: ${where}` : ", in My memory › Sharing.");
+}
+
+/**
+ * At a stop: [the reason to send the session back, a line for the person], each "" for none. Sent
+ * back once a session, only after this turn committed or opened a pull request in a GitHub
+ * repository, when Alexein's server lists memory_suggest, and never when a hook already sent the
+ * turn back. Otherwise, when an offer was made since, how many wait.
+ */
+async function suggestStop(cfg, hook) {
+  if (!suggesting(cfg)) return ["", ""];
+  const sid = sessionName(hook);
+  const kept = suggestOf(cfg, sid);
+  if (kept.committed && !kept.nudged && !hook.stop_hook_active && suggestListed(cfg)) {
+    const repos = boundRepos([text(hook.cwd), ...dirsOf(kept)]);
+    if (repos.length) {
+      await suggestState(cfg, sid, (s) => {
+        s.nudged = true;
+        s.committed = false;
+      });
+      return [SUGGEST_REASON.replace("{repos}", repos.join(" or ")), ""];
+    }
+  }
+  const count = Number(kept.waiting || 0);
+  if (!Number.isInteger(count) || count <= 0) return ["", ""];
+  await suggestState(cfg, sid, (s) => {
+    delete s.waiting;
+    delete s.url;
+  });
+  return ["", waitingLine(cfg, count, text(kept.url))];
+}
+
+/** At a session start, at most once a day: how many offers wait, as a line for the person; "" for
+ *  none, or when Alexein's server does not list memory_suggest. */
+async function suggestStart(cfg) {
+  if (!suggesting(cfg) || !suggestListed(cfg)) return "";
+  const file = path.join(cfg.data, ASKED);
+  if (since(asObject(readJson(file, {})).at) < 86400) return "";
+  writeJson(file, { at: now() });
+  let status, answer;
+  try {
+    [status, answer] = await request(cfg, "/v2/memory/suggestions/list", { state: "pending" }, LIST_WAIT);
+  } catch (failed) {
+    logError(cfg, `suggestions: ${describe(failed)}`);
+    return "";
+  }
+  if (status === 401) keyRefused(cfg, 401, detail(answer));
+  const count = status === 200 && isObject(answer) ? answer.waiting : 0;
+  return Number.isInteger(count) && count > 0 ? waitingLine(cfg, count) : "";
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2609,7 +2924,7 @@ const MCP_KIND_TIMEOUT = 10; // seconds to confirm a key here: a tool call may t
 const MCP_WATCH = 2; // seconds between looks for a key while there is none
 const MCP_RECHECK = 10; // seconds between asks about a key Alexein could not yet be reached to confirm
 const SIGN_IN_FRESH = 30; // seconds a sign-in counts as under way before its helper holds the lock
-const SAVES = new Set(["memory_add", "memory_feedback"]); // the tools that write
+const SAVES = new Set(["memory_add", "memory_feedback", "memory_suggest"]); // the tools that write
 const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"]; // what Alexein's server speaks
 const SIGN_IN_TOOL = "alexein_sign_in";
 const LIST_CHANGED = JSON.stringify({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
@@ -2735,6 +3050,15 @@ export async function relay(options, message, session) {
     const said = "Saving is turned off for Alexein's memory tools on this computer; they search and read only.";
     return [rpcResult(id, { content: [{ type: "text", text: said }], isError: true })];
   }
+  let suggested = "";
+  if (method === "tools/call" && name === SUGGEST && id !== undefined) {
+    const [refused, checked] = cfg.host.suggest
+      ? suggestCall(cfg, asObject(asObject(message.params).arguments))
+      : [`Offering to the team is not available in ${cfg.host.name} yet.`, null];
+    if (refused) return [rpcResult(id, { content: [{ type: "text", text: refused }], isError: true })];
+    suggested = checked.sid;
+    message = { ...message, params: { ...message.params, arguments: checked.arguments } };
+  }
   // Signed in since this server answered on its own: the agent is told its tools changed.
   const told = session.unsigned && method !== "tools/list" ? [LIST_CHANGED] : [];
   session.unsigned = false;
@@ -2786,11 +3110,17 @@ export async function relay(options, message, session) {
   }
   const version = asObject(asObject(parsed[0]).result).protocolVersion;
   if (method === "initialize" && version) session.version = String(version);
-  if (!cfg.toolsSave && method === "tools/list")
+  if (method === "tools/list")
     for (const answer of parsed) {
       const result = asObject(answer.result);
-      if (Array.isArray(result.tools)) result.tools = result.tools.filter((tool) => !SAVES.has(asObject(tool).name));
+      if (!Array.isArray(result.tools)) continue;
+      writeJson(path.join(cfg.data, TOOLS), { suggest: result.tools.some((tool) => asObject(tool).name === SUGGEST), at: now() });
+      result.tools = result.tools.filter((tool) => {
+        const listed = asObject(tool).name;
+        return !(SAVES.has(listed) && !cfg.toolsSave) && !(listed === SUGGEST && !cfg.host.suggest);
+      });
     }
+  if (suggested) await suggestWaiting(cfg, suggested, parsed);
   return [...told, ...parsed.map((answer) => JSON.stringify(answer))];
 }
 
@@ -3047,9 +3377,10 @@ export async function main(argv, { input = hookInput, print = (line) => process.
     }
     const hook = normalise(cfg.host, parseHook(await input()), cfg.env);
     let context = "";
+    let told = "";
     if (action === "session-start") {
-      let told;
       [context, told] = await sessionStart(cfg, hook);
+      if (context && binding(cfg)) await keepSeen(cfg, sessionName(hook), seenLines(context));
       if (told && cfg.host.id === CLAUDE) {
         // Said to the person as well as the model: recall is off, and why.
         print(
@@ -3061,6 +3392,7 @@ export async function main(argv, { input = hookInput, print = (line) => process.
         return 0;
       }
     } else if (action === "prompt") {
+      await suggestPrompt(cfg, hook);
       await turnStart(cfg, hook);
       const out = await prompt(cfg, hook);
       context = out ? out.hookSpecificOutput.additionalContext : "";
@@ -3068,6 +3400,7 @@ export async function main(argv, { input = hookInput, print = (line) => process.
       context = await preTool(cfg, hook);
     } else if (action === "tool" || action === "tool-failed") {
       await turnTool(cfg, hook, action === "tool-failed" || Boolean(hook.tool_failed));
+      await suggestTool(cfg, hook, action === "tool-failed" || Boolean(hook.tool_failed));
       context = await tool(cfg, hook, action === "tool-failed");
       if (context && cfg.askCatch && !cfg.host.promptContext) {
         const [statePath, , lockPath] = paths(cfg, sessionName(hook));
@@ -3088,6 +3421,13 @@ export async function main(argv, { input = hookInput, print = (line) => process.
       }
     } else if (action === "flush") {
       await flush(cfg, hook);
+    }
+    // What memory showed this session, which an offer to the team may not restate (`suggestCall`).
+    if (context && action !== "session-start" && binding(cfg)) await keepSeen(cfg, sessionName(hook), seenLines(context));
+    if (action === "stop" && !context) [context, told] = await suggestStop(cfg, hook);
+    if (told && cfg.host.id === CLAUDE) {
+      print(JSON.stringify({ systemMessage: told })); // a stop's line for the person
+      return 0;
     }
     const shown = render(cfg.host, action, context);
     if (shown) print(shown);

@@ -103,6 +103,15 @@ Signed in, or with an API key:
   what memory already holds does not come back as something new. Exchanges are sent five at a time, and what
   is left is sent when the conversation is compacted or the session ends. Each message saved counts as one event on your plan (two per exchange).
   Anything that looks like a password, key or token is removed before it leaves your computer.
+- **Offer to your team.** In a GitHub repository, after Claude Code commits, or opens or merges a pull request,
+  the session is sent back once to offer what it settled there that your team should know (a decision, a
+  convention, a fact about the code), at most three sentences, with `memory_suggest`. Nothing is shared: each
+  offer waits in your own memory, seen by you alone, until you choose **Share** under **My memory › Sharing**.
+  Before an offer leaves your computer, one about a repository the session did not work in, one holding what
+  looks like a password, key or token, and one repeating what memory showed in the session are refused. The
+  repository is named by its git remotes on your computer; GitHub is not asked. Once an offer is made, the next stop
+  says how many wait, and a session start says so at most once a day. It needs **Memory tools may save** on,
+  and an Alexein that offers `memory_suggest`; `ALEXEIN_SUGGEST=0` turns the offer and the count off.
 - If a send fails (for example, you are offline), it is kept on your computer and sent again when your next
   session starts. If the API refuses the key (it was revoked), nothing is looked up or saved with it again until
   you set a new one, and `/alexein:status` says so.
@@ -179,8 +188,8 @@ tools' tests run stand-ins on `127.0.0.1`). `make check` also runs `claude plugi
 
 The recall behaviours under **Recall** and **Profile** are set in the environment: `ALEXEIN_RECALL_EVERY_PROMPT`,
 `ALEXEIN_ASK_CATCH` and `ALEXEIN_SESSION_PROFILE` are on unless `0` (`false`, `no` and `off` work too), and `ALEXEIN_RECALL_BEFORE_EDIT` is off
-unless `1`. The check
-before asking never runs in Grok Build (`cursor`), which would take the reply as your own message. `ALEXEIN_SIGN_IN=0` keeps any browser from
+unless `1`. `ALEXEIN_SUGGEST=0` keeps sessions from being sent back to offer what they settled to your team.
+The check before asking never runs in Grok Build (`cursor`), which would take the reply as your own message. `ALEXEIN_SIGN_IN=0` keeps any browser from
 opening (the sign-in gives its address instead); `ALEXEIN_CONSOLE_URL` points it at another Alexein app (`http://localhost:3003` beside a local API). To try the hooks against a local Alexein, set **Alexein API address** to
 `http://localhost:8210`, where a local Alexein's API listens (plain `http` is used only for `localhost`).
 
