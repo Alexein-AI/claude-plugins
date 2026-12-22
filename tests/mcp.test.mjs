@@ -170,7 +170,7 @@ describe("the memory tools", () => {
 
   it("keep the memory tools read-only where saving is turned off for them", async () => {
     options.env.CLAUDE_PLUGIN_OPTION_TOOLS_SAVE = "false";
-    const tools = [{ name: "memory_search" }, { name: "memory_add" }, { name: "memory_feedback" }];
+    const tools = [{ name: "memory_search" }, { name: "memory_add" }];
     const net = network(respond(200, { jsonrpc: "2.0", id: 2, result: { tools } }));
     const [listed] = await relay(LIST, net);
     assert.deepEqual(listed.result.tools, [{ name: "memory_search" }]);

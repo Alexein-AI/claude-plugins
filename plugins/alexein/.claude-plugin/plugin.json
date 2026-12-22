@@ -37,7 +37,7 @@
     "tools_save": {
       "type": "boolean",
       "title": "Memory tools may save",
-      "description": "Lets Claude Code save to your memory with the memory tools (memory_add, memory_feedback). Off keeps them read-only: they search and read, and save nothing.",
+      "description": "Lets Claude Code save to your memory with the memory tools (memory_add). Off keeps them read-only: they search and read, and save nothing.",
       "default": true,
       "required": false
     },
