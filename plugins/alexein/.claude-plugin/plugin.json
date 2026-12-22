@@ -1,7 +1,7 @@
 {
   "name": "alexein",
   "description": "Memory layer for your AI agents, your apps, and you. Connects Claude Code to your Alexein memory, so it can search what you have told it and save what it learns. Signs in once, through your browser, for the memory tools and the hooks alike. It also brings what memory holds into each new session and saves your sessions to memory.",
-  "version": "0.3.13",
+  "version": "0.3.14",
   "author": {
     "name": "Alexein",
     "email": "zainali@alexein.ai",
@@ -37,7 +37,7 @@
     "tools_save": {
       "type": "boolean",
       "title": "Memory tools may save",
-      "description": "Lets Claude Code save to your memory with the memory tools (memory_add, memory_feedback), and offer what a session settled to your team (memory_suggest). Off keeps them read-only: they search and read, and save nothing.",
+      "description": "Lets Claude Code save to your memory with the memory tools (memory_add), and offer what a session settled to your team (memory_suggest). Off keeps them read-only: they search and read, and save nothing.",
       "default": true,
       "required": false
     },
