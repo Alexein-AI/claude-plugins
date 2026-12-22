@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "alexein-ai",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Memory layer for your AI agents, your apps, and you. In ChatGPT, it searches your memory before answering anything about you and saves almost everything you tell it, across chats and apps.",
   "author": {
     "name": "Alexein AI",
@@ -40,7 +40,7 @@
       },
       "onboardingSkill": "./skills/setup/SKILL.md",
       "publication": {
-        "release_notes": "Searches your memory before answering about your work, and saves what you tell it in the same turn, including when you paste a draft for review."
+        "release_notes": "Notices how you like a kind of job done and suggests it as a procedure. You say yes or no in the Alexein app, and no assistant follows it before your yes."
       },
       "review": {
         "test_cases": {
