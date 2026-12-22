@@ -2122,11 +2122,23 @@ export function suggestCall(cfg, given) {
   return ["", { sid, arguments: { ...given, items: sent, session: `${cfg.host.id}-${sid}` } }];
 }
 
-/** How many offers wait, from memory_suggest's answer, kept for the session's next stop to say. */
+/** Whether memory_suggest answered that no teammate reads the repository in Alexein yet (`alone`), for
+ *  `every` offer of the call or for any. */
+export function alone(result, every = true) {
+  const items = asObject(asObject(result).structuredContent).items;
+  const said = Array.isArray(items) ? items.map((item) => asObject(item).status === "alone") : [];
+  return said.length > 0 && (every ? said.every(Boolean) : said.some(Boolean));
+}
+
+/** How many offers wait, from memory_suggest's answer, kept for the session's next stop to say. An
+ *  offer no teammate would read is nothing to offer: the session is not sent back to offer again,
+ *  and a call whose every offer was one has no line for the person. */
 async function suggestWaiting(cfg, sid, answers) {
   for (const answer of answers) {
     const result = asObject(answer.result);
     if (result.isError) continue;
+    if (alone(result, false)) await suggestState(cfg, sid, (kept) => (kept.nudged = true));
+    if (alone(result)) continue;
     const said = strings(result.content).join("\n");
     const structured = asObject(result.structuredContent).waiting;
     const count = Number.isInteger(structured) ? structured : Number.parseInt((/(\d+) waiting to share/.exec(said) ?? [])[1], 10);

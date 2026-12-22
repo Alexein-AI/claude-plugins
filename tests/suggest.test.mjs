@@ -266,6 +266,25 @@ describe("offers waiting", () => {
     assert.equal(await t.runHook("stop", { session_id: "s1", cwd: repo }, { env }), "");
   });
 
+  it("are nothing to offer when no teammate reads the repository: no line for the person, and no nudge again", async () => {
+    const lone = respond(200, {
+      jsonrpc: "2.0",
+      id: 7,
+      result: {
+        content: [{ type: "text", text: "1. Not kept: no teammate reads this repository in Alexein yet.\n2 waiting to share" }],
+        structuredContent: { items: [{ status: "alone", message: "No teammate reads this repository in Alexein yet." }], waiting: 2 },
+      },
+    });
+    await listTools();
+    assert.equal((await turn()).decision, "block");
+    await suggest({ items: [{ text: OFFER, kind: "convention" }] }, { net: network(lone) });
+    assert.equal(await t.runHook("stop", { session_id: "s1", cwd: repo, stop_hook_active: true }, { env }), "");
+    // Offered unasked in a new session and answered alone: its next commit is not sent back to offer.
+    await suggest({ items: [{ text: OFFER, kind: "convention" }] }, { sid: "s2", net: network(lone) });
+    assert.equal(await turn({ sid: "s2" }), null);
+    assert.equal((await turn({ sid: "s3" })).decision, "block"); // a session that met no alone answer still is
+  });
+
   it("are counted at a session start at most once a day", async () => {
     await listTools();
     const net = network(respond(200, { suggestions: [], waiting: 3, next: null }));

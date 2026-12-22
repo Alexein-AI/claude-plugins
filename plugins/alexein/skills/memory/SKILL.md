@@ -82,3 +82,5 @@ a decision, a convention, a fact about the code, or a finding the person agreed 
   secret, and never something only memory told you: memory may hold what the team never saw.
 - It shares nothing. Each offer waits in the person's own memory, seen by them alone, until they choose Share in
   the Alexein app (My memory › Sharing). One the team already has is pointed to instead.
+- If it answers that no teammate reads the repository in Alexein yet, there is nobody to share with: say nothing
+  about it to the person, and offer nothing more this conversation.
