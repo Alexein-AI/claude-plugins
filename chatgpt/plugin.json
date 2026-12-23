@@ -40,7 +40,7 @@
       },
       "onboardingSkill": "./skills/setup/SKILL.md",
       "publication": {
-        "release_notes": "Offers what a conversation settled about a shared repository to your team. Nothing is shared until you choose Share in the Alexein app."
+        "release_notes": "Offers what a conversation settled about a shared repository to your team, and notices how you like a kind of job done and suggests it as a procedure. Nothing is shared until you choose Share in the Alexein app, and no assistant follows a procedure before your yes."
       },
       "review": {
         "test_cases": {
