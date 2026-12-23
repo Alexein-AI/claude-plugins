@@ -45,9 +45,9 @@ async function listTools(names = ["memory_search", "memory_add", "memory_suggest
 }
 
 /** One turn: a prompt, a command in the shell, and the stop; what the stop printed, parsed. */
-async function turn({ sid = "s1", cwd = repo, command = "git commit -m 'Store cents'", failed = false, given = env, stop = {}, said = "let's use cents" } = {}) {
+async function turn({ sid = "s1", cwd = repo, command = "git commit -m 'Store cents'", failed = false, given = env, stop = {} } = {}) {
   const b = { session_id: sid, cwd, transcript_path: "" };
-  await t.runHook("prompt", { ...b, prompt: said }, { env: given });
+  await t.runHook("prompt", { ...b, prompt: "store as cents" }, { env: given });
   await t.runHook(failed ? "tool-failed" : "tool", { ...b, tool_name: "Bash", tool_input: { command } }, { env: given });
   const out = await t.runHook("stop", { ...b, last_assistant_message: "Done.", ...stop }, { env: given });
   return out.trim() ? JSON.parse(out) : null;
@@ -113,6 +113,7 @@ describe("sent back to offer", () => {
     assert.equal(shown.decision, "block");
     assert.equal(shown.reason, hooks.SUGGEST_REASON.replace("{repos}", "acme/billing"));
     assert.match(shown.reason, /memory_suggest/);
+    assert.match(shown.reason, /offering nothing is the usual right answer/);
     // The turn is still saved as one exchange, and the stop after the offer saves nothing again.
     assert.equal(t.state("s1").exchanges.length, 1);
     assert.equal(await t.runHook("stop", { session_id: "s1", cwd: repo, stop_hook_active: true }, { env }), "");
@@ -125,7 +126,7 @@ describe("sent back to offer", () => {
     const plain = path.join(t.tmp, "plain");
     fs.mkdirSync(plain);
     const shown = await turn({ cwd: plain, command: `cd ${repo} && gh pr create --fill` });
-    assert.match(shown.reason, /about acme\/billing that/);
+    assert.match(shown.reason, /made in acme\/billing\./);
     assert.equal((await turn({ sid: "s2", command: "gh pr merge 3 --squash" })).decision, "block");
   });
 
@@ -135,15 +136,6 @@ describe("sent back to offer", () => {
     // A commit in an earlier turn does not count for this one.
     await t.runHook("tool", { session_id: "s1", cwd: repo, tool_name: "Bash", tool_input: { command: "git commit -m x" } }, { env });
     assert.equal(await turn({ command: "npm test" }), null);
-  });
-
-  it("not when the person settled nothing in the session, and once they have, at a later commit", async () => {
-    await listTools();
-    for (const said of ["fix the typo", "commit this", "push it"])
-      assert.equal(await turn({ said }), null, said);
-    // Settled in a turn with no commit: it counts at the session's next commit.
-    await t.runHook("prompt", { session_id: "s1", cwd: repo, prompt: "we'll use pnpm instead of npm" }, { env });
-    assert.equal((await turn({ said: "ok commit" })).decision, "block");
   });
 
   it("not outside a GitHub repository", async () => {

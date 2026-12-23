@@ -104,10 +104,9 @@ Signed in, or with an API key:
   is left is sent when the conversation is compacted or the session ends. Each message saved counts as one event on your plan (two per exchange).
   Anything that looks like a password, key or token is removed before it leaves your computer.
 - **Offer to your team.** In a GitHub repository, after Claude Code commits, or opens or merges a pull request,
-  in a session where you settled something (you chose an approach, set a rule or a convention, or named a root
-  cause), the session is sent back once to offer what your team should know and could not learn from the code or
-  the commit message, at most three sentences, with `memory_suggest`; when nothing qualifies it stops and says
-  nothing. Nothing is shared: each
+  the session is sent back once to consider offering what your team should know and could not learn from the
+  code or the commit message, at most three sentences, with `memory_suggest`. Most work settles nothing worth
+  offering, so it is told to offer nothing when unsure, and then it stops and says nothing. Nothing is shared: each
   offer waits in your own memory, seen by you alone, until you choose **Share** under **My memory › Sharing**.
   Before an offer leaves your computer, one about a repository the session did not work in, one holding what
   looks like a password, key or token, and one repeating what memory showed in the session are refused. The
