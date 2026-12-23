@@ -37,5 +37,5 @@ sync:
 # to the plugin it lists (v1.1.0, 2026-12-21).
 chatgpt-zip:
 	@mkdir -p dist && rm -f dist/alexein-ai-chatgpt.zip
-	cd chatgpt && zip -qr ../dist/alexein-ai-chatgpt.zip plugin.json mcp.json assets skills
+	cd chatgpt && zip -qrD ../dist/alexein-ai-chatgpt.zip plugin.json mcp.json assets skills
 	@unzip -l dist/alexein-ai-chatgpt.zip
