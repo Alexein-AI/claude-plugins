@@ -120,8 +120,8 @@ under My memory. Forgetting is done there, not with these tools: tell them so if
 
 ## Offer to your team
 
-If `memory_suggest` is listed, use it when work on a shared repository settles something the team should know:
-a decision, a convention, a fact about the code, or a finding the person agreed with.
+`memory_offer` is listed only when a teammate reads one of the person's repositories in Alexein. Use it only when
+work on such a repository settles a decision or convention the team should know.
 
 - Most work settles nothing worth offering. Offer only what a teammate would need and could not learn from the code,
   the diff or the commit message; when unsure, offer nothing, and don't tell the person you thought about it.

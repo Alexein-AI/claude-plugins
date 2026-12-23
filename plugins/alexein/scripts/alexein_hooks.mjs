@@ -197,7 +197,7 @@ export const io = {
  * ALEXEIN_ASK_CATCH is ignored there. `commands`: what its own commands for this script's begin
  * with (`/alexein:` of `/alexein:status`); without them, the script is named as a shell runs it.
  * `away`: its person talks to it from elsewhere, so no browser is opened where it runs (`nearby`).
- * `suggest`: its hooks bind a session to its repositories, so its memory tools offer `memory_suggest`
+ * `suggest`: its hooks bind a session to its repositories, so its memory tools offer `memory_offer`
  * (Offer to the team); elsewhere the tool is not listed.
  */
 function host(id, name, options = {}) {
@@ -1892,16 +1892,16 @@ function textOf(content) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Offer to the team (memory_suggest). A session in a GitHub repository (its folder, or one a command
+// Offer to the team (memory_offer). A session in a GitHub repository (its folder, or one a command
 // went to with `cd` or `git -C`) that commits or opens a pull request is sent back once to offer what
 // it settled about that repository. Each offer waits in the person's own memory until they share it
 // in My memory; the tool shares nothing. Before an offer leaves this computer it is checked: about a
 // repository this session works in, holding no secret, and not restating a line memory showed this
 // session, which may come from a conversation the team never saw.
 
-const SUGGEST = "memory_suggest";
-const TOOLS = "tools.json"; // whether Alexein's server listed memory_suggest when the memory tools last asked
-const HANDED = "suggest"; // a memory_suggest call's session and repositories, from its PreToolUse
+const SUGGEST = "memory_offer";
+const TOOLS = "tools.json"; // whether Alexein's server listed memory_offer when the memory tools last asked
+const HANDED = "suggest"; // a memory_offer call's session and repositories, from its PreToolUse
 const ASKED = "suggest-asked.json"; // when a session start last asked how many offers wait
 const SUGGEST_DIRS = 20; // folders a session's commands went to, kept
 const SEEN_MAX = 200; // lines memory showed, kept per session
@@ -1914,7 +1914,7 @@ export const SUGGEST_REASON =
   "A commit or pull request was just made in {repos}. Most work settles nothing the team needs, and" +
   " offering nothing is the usual right answer. Offer only a decision or convention this session settled" +
   " that a teammate would need and could not learn from the code, the diff or the commit message: up to 3" +
-  " with memory_suggest, one sentence each, from this session only, nothing about people. If you are not" +
+  " with memory_offer, one sentence each, from this session only, nothing about people. If you are not" +
   " sure, offer nothing. If nothing qualifies, stop now and say nothing about it.";
 
 /** Whether this session's repositories and the lines memory showed it are kept: in an agent whose
@@ -1924,7 +1924,7 @@ const binding = (cfg) => cfg.host.suggest && cfg.online && cfg.toolsSave && !cfg
 /** Whether a session is sent back to offer, and told how many offers wait: unless ALEXEIN_SUGGEST=0. */
 const suggesting = (cfg) => binding(cfg) && cfg.suggest;
 
-/** Whether Alexein's server listed memory_suggest when the memory tools last asked; an older one does not. */
+/** Whether Alexein's server listed memory_offer when the memory tools last asked; an older one does not. */
 export const suggestListed = (cfg) => asObject(readJson(path.join(cfg.data, TOOLS), {})).suggest === true;
 
 /** owner/name of a GitHub remote's address, in each form git takes; "" for any other host. */
@@ -2077,7 +2077,7 @@ async function suggestTool(cfg, hook, failed) {
 
 const callMark = (given) => createHash("sha256").update(stable(asObject(given)), "utf8").digest("hex").slice(0, 32);
 
-/** Before a memory_suggest call (PreToolUse): its session and the session's repositories, handed to
+/** Before a memory_offer call (PreToolUse): its session and the session's repositories, handed to
  *  the memory tools' server, which finds them by the call's arguments. */
 async function suggestHand(cfg, hook) {
   if (!cfg.host.suggest || MEMORY_TOOL.exec(text(hook.tool_name))?.[1] !== SUGGEST) return;
@@ -2087,7 +2087,7 @@ async function suggestHand(cfg, hook) {
 }
 
 /**
- * A memory_suggest call checked before it leaves: [why it is refused, null], or ["", {sid,
+ * A memory_offer call checked before it leaves: [why it is refused, null], or ["", {sid,
  * arguments}] with each item's repository and the session filled in. Refused, nothing is sent: a
  * call with no session handed on, an item about a repository this session does not work in, one
  * holding what looks like a secret, or one that restates a line memory showed this session.
@@ -2102,7 +2102,7 @@ export function suggestCall(cfg, given) {
   if (!sid) return ["Offers to the team come from a session's own work, and this call came from none. Nothing was sent.", null];
   const items = given.items;
   if (!Array.isArray(items) || !items.length || !items.every((item) => isObject(item) && typeof item.text === "string"))
-    return ["memory_suggest takes items, each with text, kind and repo. Nothing was sent.", null];
+    return ["memory_offer takes items, each with text, kind and repo. Nothing was sent.", null];
   const repos = (Array.isArray(handed.repos) ? handed.repos : []).map(String);
   const bound = new Map(repos.map((repo) => [repo.toLowerCase(), repo]));
   const seen = suggestOf(cfg, sid).seen;
@@ -2124,7 +2124,7 @@ export function suggestCall(cfg, given) {
   return ["", { sid, arguments: { ...given, items: sent, session: `${cfg.host.id}-${sid}` } }];
 }
 
-/** Whether memory_suggest answered that no teammate reads the repository in Alexein yet (`alone`), for
+/** Whether memory_offer answered that no teammate reads the repository in Alexein yet (`alone`), for
  *  `every` offer of the call or for any. */
 export function alone(result, every = true) {
   const items = asObject(asObject(result).structuredContent).items;
@@ -2132,7 +2132,7 @@ export function alone(result, every = true) {
   return said.length > 0 && (every ? said.every(Boolean) : said.some(Boolean));
 }
 
-/** How many offers wait, from memory_suggest's answer, kept for the session's next stop to say. An
+/** How many offers wait, from memory_offer's answer, kept for the session's next stop to say. An
  *  offer no teammate would read is nothing to offer: the session is not sent back to offer again,
  *  and a call whose every offer was one has no line for the person. */
 async function suggestWaiting(cfg, sid, answers) {
@@ -2164,7 +2164,7 @@ export function waitingLine(cfg, count, url = "") {
 /**
  * At a stop: [the reason to send the session back, a line for the person], each "" for none. Sent
  * back once a session, only after this turn committed or opened a pull request in a GitHub
- * repository, when Alexein's server lists memory_suggest, and never when a hook already sent the
+ * repository, when Alexein's server lists memory_offer, and never when a hook already sent the
  * turn back. The reason leaves the choice to the model, and leans it towards offering nothing.
  * Otherwise, when an offer was made since, how many wait.
  */
@@ -2192,7 +2192,7 @@ async function suggestStop(cfg, hook) {
 }
 
 /** At a session start, at most once a day: how many offers wait, as a line for the person; "" for
- *  none, or when Alexein's server does not list memory_suggest. */
+ *  none, or when Alexein's server does not list memory_offer. */
 async function suggestStart(cfg) {
   if (!suggesting(cfg) || !suggestListed(cfg)) return "";
   const file = path.join(cfg.data, ASKED);
@@ -2939,7 +2939,7 @@ const MCP_KIND_TIMEOUT = 10; // seconds to confirm a key here: a tool call may t
 const MCP_WATCH = 2; // seconds between looks for a key while there is none
 const MCP_RECHECK = 10; // seconds between asks about a key Alexein could not yet be reached to confirm
 const SIGN_IN_FRESH = 30; // seconds a sign-in counts as under way before its helper holds the lock
-const SAVES = new Set(["memory_add", "memory_suggest", "memory_suggest_procedure"]); // the tools that write
+const SAVES = new Set(["memory_add", "memory_offer", "memory_suggest_procedure"]); // the tools that write
 const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"]; // what Alexein's server speaks
 const SIGN_IN_TOOL = "alexein_sign_in";
 const LIST_CHANGED = JSON.stringify({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });

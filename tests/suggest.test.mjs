@@ -1,5 +1,5 @@
 // Offer to the team: a session that commits or opens a pull request in a GitHub repository is sent
-// back once to offer what it settled with memory_suggest, and each offer is checked on this computer
+// back once to offer what it settled with memory_offer, and each offer is checked on this computer
 // before it leaves. The repositories are real ones made here with git; Alexein is a stand-in.
 
 import assert from "node:assert/strict";
@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 
 import { base, hooks, network, PLUGIN, read, respond, SEARCH } from "./helpers.mjs";
 
-const TOOL = "mcp__plugin_alexein_alexein__memory_suggest";
+const TOOL = "mcp__plugin_alexein_alexein__memory_offer";
 const OFFER = "Billing amounts are stored as integer cents, never floats.";
 const WAITING = "Kept for you to share. 2 waiting to share: https://memory.alexein.ai/memory/sharing";
 
@@ -34,7 +34,7 @@ function gitRepo(name, ...remotes) {
 }
 
 /** The memory tools ask Alexein's server for its tools, as they do when a session starts. */
-async function listTools(names = ["memory_search", "memory_add", "memory_suggest"], given = env, host = hooks.CLAUDE) {
+async function listTools(names = ["memory_search", "memory_add", "memory_offer"], given = env, host = hooks.CLAUDE) {
   hooks.io.fetch = network(respond(200, { jsonrpc: "2.0", id: 2, result: { tools: names.map((name) => ({ name })) } }));
   try {
     const [line] = await hooks.relay({ env: given, data: t.data, host }, { jsonrpc: "2.0", id: 2, method: "tools/list" }, {});
@@ -53,12 +53,12 @@ async function turn({ sid = "s1", cwd = repo, command = "git commit -m 'Store ce
   return out.trim() ? JSON.parse(out) : null;
 }
 
-/** A memory_suggest call as Claude Code makes it: its PreToolUse, then the call through the memory tools. */
+/** A memory_offer call as Claude Code makes it: its PreToolUse, then the call through the memory tools. */
 async function suggest(args, { sid = "s1", cwd = repo, net = t.refuse, given = env } = {}) {
   await t.runHook("pre-tool", { session_id: sid, cwd, tool_name: TOOL, tool_input: args }, { env: given });
   hooks.io.fetch = net;
   try {
-    const message = { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "memory_suggest", arguments: args } };
+    const message = { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "memory_offer", arguments: args } };
     const [line] = await hooks.relay({ env: given, data: t.data, host: hooks.CLAUDE }, message, {});
     return JSON.parse(line).result;
   } finally {
@@ -112,7 +112,7 @@ describe("sent back to offer", () => {
     const shown = await turn();
     assert.equal(shown.decision, "block");
     assert.equal(shown.reason, hooks.SUGGEST_REASON.replace("{repos}", "acme/billing"));
-    assert.match(shown.reason, /memory_suggest/);
+    assert.match(shown.reason, /memory_offer/);
     assert.match(shown.reason, /offering nothing is the usual right answer/);
     // The turn is still saved as one exchange, and the stop after the offer saves nothing again.
     assert.equal(t.state("s1").exchanges.length, 1);
@@ -165,7 +165,7 @@ describe("sent back to offer", () => {
     assert.equal((await turn({ sid: "on" })).decision, "block");
   });
 
-  it("not when Alexein's server does not list memory_suggest", async () => {
+  it("not when Alexein's server does not list memory_offer", async () => {
     assert.equal(await turn({ sid: "never-listed" }), null);
     assert.deepEqual(await listTools(["memory_search", "memory_add"]), ["memory_search", "memory_add"]);
     assert.equal(await turn({ sid: "older" }), null);
@@ -239,7 +239,7 @@ describe("offers checked before they leave", () => {
   it("that no session handed on are refused", async () => {
     await listTools();
     hooks.io.fetch = t.refuse;
-    const message = { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "memory_suggest", arguments: { items: [{ text: OFFER, kind: "fact" }] } } };
+    const message = { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "memory_offer", arguments: { items: [{ text: OFFER, kind: "fact" }] } } };
     const result = JSON.parse((await hooks.relay({ env, data: t.data, host: hooks.CLAUDE }, message, {}))[0]).result;
     assert.equal(result.isError, true);
     assert.match(result.content[0].text, /came from none\. Nothing was sent\./);
@@ -302,7 +302,7 @@ describe("offers waiting", () => {
     assert.match(JSON.parse(await t.runHook("session-start", { session_id: "s3" }, { env, net: one })).systemMessage, /1 suggestion to share is waiting/);
   });
 
-  it("are not asked for of a server that does not list memory_suggest, or with ALEXEIN_SUGGEST=0", async () => {
+  it("are not asked for of a server that does not list memory_offer, or with ALEXEIN_SUGGEST=0", async () => {
     assert.equal((await t.runHook("session-start", { session_id: "s1" }, { env })).trim(), hooks.LINES);
     await listTools();
     assert.equal((await t.runHook("session-start", { session_id: "s2" }, { env: { ...env, ALEXEIN_SUGGEST: "0" } })).trim(), hooks.LINES);
@@ -312,11 +312,11 @@ describe("offers waiting", () => {
 });
 
 describe("manifest", () => {
-  it("hands each memory_suggest call to the memory tools before it is made, and edits only to the edit recall", () => {
+  it("hands each memory_offer call to the memory tools before it is made, and edits only to the edit recall", () => {
     const groups = read(path.join(PLUGIN, "hooks", "hooks.json")).hooks.PreToolUse;
     const runs = (name) => groups.filter((group) => new RegExp(`^(?:${group.matcher})$`).test(name)).length;
     assert.equal(runs(TOOL), 1);
-    assert.equal(runs("mcp__alexein__memory_suggest"), 1);
+    assert.equal(runs("mcp__alexein__memory_offer"), 1);
     assert.equal(runs("mcp__plugin_alexein_alexein__memory_search"), 0);
     assert.equal(runs("Edit"), 1);
   });

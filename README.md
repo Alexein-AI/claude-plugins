@@ -105,14 +105,15 @@ Signed in, or with an API key:
   Anything that looks like a password, key or token is removed before it leaves your computer.
 - **Offer to your team.** In a GitHub repository, after Claude Code commits, or opens or merges a pull request,
   the session is sent back once to consider offering what your team should know and could not learn from the
-  code or the commit message, at most three sentences, with `memory_suggest`. Most work settles nothing worth
+  code or the commit message, at most three sentences, with `memory_offer`. Most work settles nothing worth
   offering, so it is told to offer nothing when unsure, and then it stops and says nothing. Nothing is shared: each
   offer waits in your own memory, seen by you alone, until you choose **Share** under **My memory › Sharing**.
   Before an offer leaves your computer, one about a repository the session did not work in, one holding what
   looks like a password, key or token, and one repeating what memory showed in the session are refused. The
   repository is named by its git remotes on your computer; GitHub is not asked. Once an offer is made, the next stop
   says how many wait, and a session start says so at most once a day. It needs **Memory tools may save** on,
-  and an Alexein that offers `memory_suggest`; `ALEXEIN_SUGGEST=0` turns the offer and the count off.
+  and a teammate who reads the same repository in Alexein: until then Alexein does not list `memory_offer`, and
+  the session is never sent back. `ALEXEIN_SUGGEST=0` turns the offer and the count off.
 - If a send fails (for example, you are offline), it is kept on your computer and sent again when your next
   session starts. If the API refuses the key (it was revoked), nothing is looked up or saved with it again until
   you set a new one, and `/alexein:status` says so.

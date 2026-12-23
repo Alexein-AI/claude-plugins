@@ -37,7 +37,7 @@
     "tools_save": {
       "type": "boolean",
       "title": "Memory tools may save",
-      "description": "Lets Claude Code save to your memory with the memory tools (memory_add), and offer what a session settled to your team (memory_suggest). Off keeps them read-only: they search and read, and save nothing.",
+      "description": "Lets Claude Code save to your memory with the memory tools (memory_add), and offer what a session settled to your team (memory_offer). Off keeps them read-only: they search and read, and save nothing.",
       "default": true,
       "required": false
     },

@@ -36,7 +36,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*__memory_suggest",
+        "matcher": "mcp__.*__memory_offer",
         "hooks": [
           {
             "type": "command",
