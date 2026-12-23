@@ -1911,9 +1911,27 @@ const GIT_WAIT = 1000; // milliseconds for git to name a folder's remotes
 const LIST_WAIT = 1.5;
 export const RESTATES = 0.6; // share of an offer's topic words found in one line memory showed
 export const SUGGEST_REASON =
-  "If this session settled a decision, convention or fact about {repos} that the team should know," +
-  " or found something the person agreed with, offer up to 3 with memory_suggest, one sentence each," +
-  " from this session only, nothing about people. Otherwise just stop.";
+  "Most commits settle nothing the team needs. Only if this session settled a decision or convention" +
+  " about {repos} that a teammate would need and could not learn from the code, the diff or the commit" +
+  " message, offer up to 3 with memory_suggest, one sentence each, from this session only, nothing about" +
+  " people. Otherwise stop now and say nothing about it.";
+/** What in the person's own words settles something a team could need: a choice, a rule, a convention. A
+ *  session where they said none of it is not sent back to offer; the tool still works when asked. */
+export const SETTLES = new RegExp(
+  [
+    String.raw`\b(?:let'?s|we(?:'ll| will| should)?|i(?:'d| want to)?)\s+(?:always|never|use|keep|go with|stick with|switch to|move to|stop|start|standardi[sz]e|prefer)\b`,
+    String.raw`\b(?:go|going|went) with\b`,
+    String.raw`\bstick with\b`,
+    String.raw`\binstead of\b`,
+    String.raw`\bfrom now on\b`,
+    String.raw`\b(?:always|never) (?:use|do|store|call|put|run|add|write|keep|send|make)\b`,
+    String.raw`\b(?:don'?t|do not|shouldn'?t|should not) (?:ever )?(?:use|do|store|call|put|add|write|send)\b`,
+    String.raw`\b(?:decided|decision|convention|policy|the rule|our rule|standard is|agreed)\b`,
+    String.raw`\bshould (?:always|never|be)\b`,
+    String.raw`\b(?:root cause|the reason (?:is|was))\b`,
+  ].join("|"),
+  "i",
+);
 
 /** Whether this session's repositories and the lines memory showed it are kept: in an agent whose
  *  hooks bind them, with a personal key Alexein accepts, the memory tools allowed to save, and not
@@ -2044,10 +2062,18 @@ async function keepSeen(cfg, sid, lines) {
   });
 }
 
-/** A prompt begins a turn: a commit counts in its own turn only. */
+/** A prompt begins a turn: a commit counts in its own turn only, and words that settle something count
+ *  for the whole session. */
 async function suggestPrompt(cfg, hook) {
+  if (!binding(cfg)) return;
   const sid = sessionName(hook);
-  if (binding(cfg) && suggestOf(cfg, sid).committed) await suggestState(cfg, sid, (kept) => (kept.committed = false));
+  const kept = suggestOf(cfg, sid);
+  const settles = !kept.settled && SETTLES.test(text(hook.prompt));
+  if (!kept.committed && !settles) return;
+  await suggestState(cfg, sid, (s) => {
+    s.committed = false;
+    if (settles) s.settled = true;
+  });
 }
 
 /** After a tool: the folders a command went to and whether it committed or opened a pull request; or
@@ -2162,14 +2188,14 @@ export function waitingLine(cfg, count, url = "") {
 /**
  * At a stop: [the reason to send the session back, a line for the person], each "" for none. Sent
  * back once a session, only after this turn committed or opened a pull request in a GitHub
- * repository, when Alexein's server lists memory_suggest, and never when a hook already sent the
- * turn back. Otherwise, when an offer was made since, how many wait.
+ * repository in a session where the person said something that settles (SETTLES), when Alexein's
+ * server lists memory_suggest, and never when a hook already sent the turn back. Otherwise, when an offer was made since, how many wait.
  */
 async function suggestStop(cfg, hook) {
   if (!suggesting(cfg)) return ["", ""];
   const sid = sessionName(hook);
   const kept = suggestOf(cfg, sid);
-  if (kept.committed && !kept.nudged && !hook.stop_hook_active && suggestListed(cfg)) {
+  if (kept.committed && kept.settled && !kept.nudged && !hook.stop_hook_active && suggestListed(cfg)) {
     const repos = boundRepos([text(hook.cwd), ...dirsOf(kept)]);
     if (repos.length) {
       await suggestState(cfg, sid, (s) => {
