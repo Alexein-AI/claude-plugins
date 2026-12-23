@@ -40,7 +40,7 @@
       },
       "onboardingSkill": "./skills/setup/SKILL.md",
       "publication": {
-        "release_notes": "Notices how you like a kind of job done and suggests it as a procedure. You say yes or no in the Alexein app, and no assistant follows it before your yes."
+        "release_notes": "Notices how you like a kind of job done and suggests it as a procedure. You say yes or no to it, and no assistant follows it before your yes."
       },
       "review": {
         "test_cases": {

@@ -170,14 +170,16 @@ describe("the memory tools", () => {
 
   it("keep the memory tools read-only where saving is turned off for them", async () => {
     options.env.CLAUDE_PLUGIN_OPTION_TOOLS_SAVE = "false";
-    const tools = [{ name: "memory_search" }, { name: "memory_add" }];
+    const tools = [{ name: "memory_search" }, { name: "memory_add" }, { name: "memory_suggest_procedure" }];
     const net = network(respond(200, { jsonrpc: "2.0", id: 2, result: { tools } }));
     const [listed] = await relay(LIST, net);
     assert.deepEqual(listed.result.tools, [{ name: "memory_search" }]);
-    const add = { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "memory_add", arguments: {} } };
-    const [refused] = await relay(add); // `refuse`: not sent
-    assert.equal(refused.result.isError, true);
-    assert.match(refused.result.content[0].text, /read only/);
+    for (const name of ["memory_add", "memory_suggest_procedure"]) {
+      const save = { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name, arguments: {} } };
+      const [refused] = await relay(save); // `refuse`: not sent
+      assert.equal(refused.result.isError, true, name);
+      assert.match(refused.result.content[0].text, /read only/);
+    }
     options.env.CLAUDE_PLUGIN_OPTION_TOOLS_SAVE = "${user_config.tools_save}"; // unset: saving on
     assert.equal(new hooks.Config(options).toolsSave, true);
   });
