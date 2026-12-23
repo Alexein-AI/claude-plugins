@@ -41,7 +41,7 @@
       },
       "onboardingSkill": "./skills/setup/SKILL.md",
       "publication": {
-        "release_notes": "Notices how you like a kind of job done and suggests it as a procedure. You say yes or no to it, and no assistant follows it before your yes."
+        "release_notes": "Offers what a conversation settled about a shared repository to your team, only when a teammate reads it in Alexein. Nothing is shared until you choose Share in the Alexein app."
       },
       "review": {
         "test_cases": {

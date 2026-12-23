@@ -1,5 +1,5 @@
 {
-  "description": "Alexein memory: how it is used, and what memory always holds about the person, at every session start; what memory holds for a session's first prompt and for later prompts on a new topic, and where turned on, before a file's first edit; a reply that asks what memory may hold sent back once to look first; and the session's exchanges saved to memory in batches.",
+  "description": "Alexein memory: how it is used, and what memory always holds about the person, at every session start; what memory holds for a session's first prompt and for later prompts on a new topic, and where turned on, before a file's first edit; a reply that asks what memory may hold sent back once to look first; after a commit or pull request in a GitHub repository, the session sent back once to offer what it settled to the team, each offer waiting for the person to share it; and the session's exchanges saved to memory in batches.",
   "hooks": {
     "SessionStart": [
       {
@@ -27,6 +27,16 @@
     "PreToolUse": [
       {
         "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs\" pre-tool",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*__memory_offer",
         "hooks": [
           {
             "type": "command",
