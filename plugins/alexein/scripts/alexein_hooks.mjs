@@ -1119,9 +1119,9 @@ async function recall(cfg, query) {
   return answer ? formatMemories(answer.memories || []) : "";
 }
 
-/** One quick search (`fast`: no model reads the question, so `answerable` comes back null), inside
- *  RECALL_BUDGET all told; null when it fails or is late, which is logged as `label` and never
- *  shown. The agent is never held past the budget. */
+/** One quick search (`fast`: no model reads the question; `answerable` comes back false where memory
+ *  doubts it holds the answer, else null), inside RECALL_BUDGET all told; null when it fails or is
+ *  late, which is logged as `label` and never shown. The agent is never held past the budget. */
 async function lookup(cfg, query, label = "recall") {
   let status;
   let answer;
