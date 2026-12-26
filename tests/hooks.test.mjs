@@ -87,7 +87,7 @@ describe("recall", () => {
     assert.equal(sent.url, "https://api.example.test/v2/memory/search");
     assert.equal(sent.headers.authorization, `Bearer ${KEY}`);
     assert.equal(sent.headers["x-alexein-user"], "me");
-    assert.deepEqual(sent.body, { query: "How did we set up the billing ledger again?", fast: true });
+    assert.deepEqual(sent.body, { query: "How did we set up the billing ledger again?" }); // unchecked, the default
     const shown = JSON.parse(out).hookSpecificOutput;
     assert.equal(shown.hookEventName, "UserPromptSubmit");
     const context = shown.additionalContext;

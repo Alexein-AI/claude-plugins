@@ -119,7 +119,7 @@ describe("every prompt", () => {
     await t.runHook("prompt", { ...b, prompt: LEDGER }, { net });
     const out = await t.runHook("prompt", { ...b, prompt: "Now change the scheduler rate limit default for new tenants" }, { net });
     assert.equal(searches(net), 2);
-    assert.equal(net.requests[1].body.fast, true); // the quick path, free
+    assert.equal(net.requests[1].body.check, undefined); // the quick path, unchecked and free
     const context = t.context(out, "UserPromptSubmit");
     assert.ok(context.startsWith(hooks.RECALL_AGAIN_HEAD + "\n"));
     assert.match(context, /rate limit default is 50/);
@@ -238,7 +238,7 @@ describe("before an edit", () => {
     assert.ok(query.includes("src/scheduler/rateLimit.ts"));
     assert.match(query, /DEFAULT_RATE_LIMIT/);
     assert.doesNotMatch(query, /SECRET_OLD_BODY/); // names the edit writes, never what it replaced
-    assert.equal(net.requests[0].body.fast, true);
+    assert.equal(net.requests[0].body.check, undefined);
     assert.equal(await t.runHook("pre-tool", EDIT), ""); // the same file again: no search
   });
 
