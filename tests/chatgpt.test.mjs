@@ -1,6 +1,3 @@
-// OpenAI's rules for a package it publishes that its upload lets through
-// (developers.openai.com/plugins/deploy/submission-errors): 1.2.5 passed every check and was then
-// refused as an "Invalid plugin bundle" (2026-12-23).
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";

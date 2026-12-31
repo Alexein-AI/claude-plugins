@@ -1,7 +1,3 @@
-// Offer to the team: a session that commits or opens a pull request in a GitHub repository is sent
-// back once to offer what it settled with memory_offer, and each offer is checked on this computer
-// before it leaves. The repositories are real ones made here with git; Alexein is a stand-in.
-
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -19,7 +15,6 @@ let env;
 let repo;
 beforeEach(() => {
   t = base();
-  // git is run by the hooks; the tests' environment is otherwise only what Claude Code would set.
   env = { ...t.env, PATH: process.env.PATH, ALEXEIN_CONSOLE_URL: "https://console.example.test" };
   repo = gitRepo("billing", "git@github.com:acme/billing.git");
 });
@@ -33,7 +28,6 @@ function gitRepo(name, ...remotes) {
   return dir;
 }
 
-/** The memory tools ask Alexein's server for its tools, as they do when a session starts. */
 async function listTools(names = ["memory_search", "memory_add", "memory_offer"], given = env, host = hooks.CLAUDE) {
   hooks.io.fetch = network(respond(200, { jsonrpc: "2.0", id: 2, result: { tools: names.map((name) => ({ name })) } }));
   try {
@@ -44,7 +38,6 @@ async function listTools(names = ["memory_search", "memory_add", "memory_offer"]
   }
 }
 
-/** One turn: a prompt, a command in the shell, and the stop; what the stop printed, parsed. */
 async function turn({ sid = "s1", cwd = repo, command = "git commit -m 'Store cents'", failed = false, given = env, stop = {} } = {}) {
   const b = { session_id: sid, cwd, transcript_path: "" };
   await t.runHook("prompt", { ...b, prompt: "store as cents" }, { env: given });
@@ -53,7 +46,6 @@ async function turn({ sid = "s1", cwd = repo, command = "git commit -m 'Store ce
   return out.trim() ? JSON.parse(out) : null;
 }
 
-/** A memory_offer call as Claude Code makes it: its PreToolUse, then the call through the memory tools. */
 async function suggest(args, { sid = "s1", cwd = repo, net = t.refuse, given = env } = {}) {
   await t.runHook("pre-tool", { session_id: sid, cwd, tool_name: TOOL, tool_input: args }, { env: given });
   hooks.io.fetch = net;
@@ -114,11 +106,10 @@ describe("sent back to offer", () => {
     assert.equal(shown.reason, hooks.SUGGEST_REASON.replace("{repos}", "acme/billing"));
     assert.match(shown.reason, /memory_offer/);
     assert.match(shown.reason, /offering nothing is the usual right answer/);
-    // The turn is still saved as one exchange, and the stop after the offer saves nothing again.
     assert.equal(t.state("s1").exchanges.length, 1);
     assert.equal(await t.runHook("stop", { session_id: "s1", cwd: repo, stop_hook_active: true }, { env }), "");
-    assert.equal(await turn(), null); // a second commit: not again this session
-    assert.equal((await turn({ sid: "s2" })).decision, "block"); // a new session may be
+    assert.equal(await turn(), null);
+    assert.equal((await turn({ sid: "s2" })).decision, "block");
   });
 
   it("after a pull request opened or merged with gh, in a repository a command went to", async () => {
@@ -133,7 +124,6 @@ describe("sent back to offer", () => {
   it("not without a commit or pull request in the turn", async () => {
     await listTools();
     assert.equal(await turn({ command: "git status && git diff" }), null);
-    // A commit in an earlier turn does not count for this one.
     await t.runHook("tool", { session_id: "s1", cwd: repo, tool_name: "Bash", tool_input: { command: "git commit -m x" } }, { env });
     assert.equal(await turn({ command: "npm test" }), null);
   });
@@ -188,7 +178,6 @@ describe("offers checked before they leave", () => {
       items: [{ text: OFFER, kind: "convention", repo: "acme/billing" }],
       session: "claude-code-s1",
     });
-    // A call handed on is used once.
     assert.equal(fs.readdirSync(path.join(t.data, "suggest")).length, 0);
   });
 
@@ -219,18 +208,15 @@ describe("offers checked before they leave", () => {
 
   it("restating what memory showed this session are refused, and nothing is sent", async () => {
     await listTools();
-    // The first prompt's recall showed a line; an offer saying the same is refused.
     await t.runHook("prompt", { session_id: "s1", cwd: repo, prompt: "which database does the ledger use here?" }, { env, net: network(respond(200, SEARCH)) });
     let result = await suggest({ items: [{ text: "We chose Postgres for the ledger.", kind: "decision" }] });
     assert.equal(result.isError, true);
     assert.match(result.content[0].text, /restates what memory showed in this session/);
-    // So is one restating what a memory tool returned.
     const said = { content: [{ type: "text", text: "- (2026-12-01, said by someone else) Release freeze starts every Thursday at noon." }] };
     await t.runHook("tool", { session_id: "s1", cwd: repo, tool_name: "mcp__plugin_alexein_alexein__memory_search", tool_input: { query: "release" }, tool_response: said }, { env });
     result = await suggest({ items: [{ text: "The release freeze starts every Thursday at noon.", kind: "convention" }] });
     assert.equal(result.isError, true);
     assert.equal(t.reached, false);
-    // What the session settled itself goes.
     const net = network(answered());
     assert.equal((await suggest({ items: [{ text: OFFER, kind: "convention" }] }, { net })).isError, undefined);
     assert.equal(net.requests.length, 1);
@@ -280,10 +266,9 @@ describe("offers waiting", () => {
     assert.equal((await turn()).decision, "block");
     await suggest({ items: [{ text: OFFER, kind: "convention" }] }, { net: network(lone) });
     assert.equal(await t.runHook("stop", { session_id: "s1", cwd: repo, stop_hook_active: true }, { env }), "");
-    // Offered unasked in a new session and answered alone: its next commit is not sent back to offer.
     await suggest({ items: [{ text: OFFER, kind: "convention" }] }, { sid: "s2", net: network(lone) });
     assert.equal(await turn({ sid: "s2" }), null);
-    assert.equal((await turn({ sid: "s3" })).decision, "block"); // a session that met no alone answer still is
+    assert.equal((await turn({ sid: "s3" })).decision, "block");
   });
 
   it("are counted at a session start at most once a day", async () => {

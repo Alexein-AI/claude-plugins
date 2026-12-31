@@ -1,6 +1,3 @@
-// The memory tools as the plugin serves them: a local MCP server over stdin and stdout that passes
-// each message to Alexein's with the key the hooks use, so one sign-in serves both.
-
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -55,7 +52,7 @@ describe("the memory tools", () => {
     assert.equal(first.headers.accept, "application/json, text/event-stream");
     assert.ok(!("mcp-protocol-version" in first.headers));
     assert.deepEqual(first.body, INITIALIZE);
-    assert.equal(last.headers["mcp-protocol-version"], "2025-06-18"); // the version initialize agreed
+    assert.equal(last.headers["mcp-protocol-version"], "2025-06-18");
   });
 
   it("pass on what a stream carries", async () => {
@@ -77,7 +74,7 @@ describe("the memory tools", () => {
     assert.equal(answer.id, 2);
     assert.match(answer.error.message, /HTTP 401/);
     assert.ok(fs.existsSync(path.join(t.data, "refused.json")));
-    const [again] = await relay(CALL); // `refuse`: not sent again
+    const [again] = await relay(CALL);
     assert.equal(again.result.isError, true);
     assert.match(again.result.content[0].text, /refused the key set for Claude Code/);
     assert.equal(t.reached, false);
@@ -91,13 +88,13 @@ describe("the memory tools", () => {
   it("start without a key: answer initialize, start the sign-in where a person can see it, offer it as a tool", async () => {
     delete options.env.CLAUDE_PLUGIN_OPTION_API_KEY;
     const session = { version: "", id: "", unsigned: false };
-    let [answer] = await relay(INITIALIZE, undefined, session); // `refuse`: nothing is sent
+    let [answer] = await relay(INITIALIZE, undefined, session);
     assert.equal(answer.id, 1);
     assert.equal(answer.result.protocolVersion, "2025-06-18");
     assert.deepEqual(answer.result.capabilities, { tools: { listChanged: true } });
     assert.match(answer.result.instructions, /not signed in for Claude Code/);
     assert.match(answer.result.instructions, /\/alexein:sign-in/);
-    assert.deepEqual(t.helpers, []); // CI: nobody to see a browser
+    assert.deepEqual(t.helpers, []);
     assert.deepEqual(await relay(INITIALIZED, undefined, session), []);
     [answer] = await relay(LIST, undefined, session);
     assert.deepEqual(answer.result.tools.map((tool) => tool.name), ["alexein_sign_in"]);
@@ -105,7 +102,6 @@ describe("the memory tools", () => {
     assert.equal(answer.result.isError, true);
     assert.match(answer.result.content[0].text, /not signed in/);
 
-    // A person at the session, and the console of the API configured here.
     options.env = { ...options.env, CI: "", CLAUDE_CODE_SESSION_ATTENDED: "1", DISPLAY: ":0", ALEXEIN_CONSOLE_URL: "https://console.example.test" };
     const wait = hooks.HOSTS[hooks.CLAUDE].mcpWait;
     hooks.HOSTS[hooks.CLAUDE].mcpWait = 1;
@@ -116,12 +112,12 @@ describe("the memory tools", () => {
       hooks.HOSTS[hooks.CLAUDE].mcpWait = wait;
     }
     const waited = Date.now() - started;
-    assert.ok(waited >= 900 && waited < 2500, `waited ${waited} ms`); // the sign-in it started, a while; then on its own
+    assert.ok(waited >= 900 && waited < 2500, `waited ${waited} ms`);
     assert.equal(answer.result.capabilities.tools.listChanged, true);
     assert.deepEqual(t.helpers, ["sign-in-helper"]);
-    [answer] = await relay(LIST, undefined, session); // only initialize starts it by itself
+    [answer] = await relay(LIST, undefined, session);
     assert.deepEqual(t.helpers, ["sign-in-helper"]);
-    [answer] = await relay(SIGN_IN, undefined, session); // the tool opens it on demand
+    [answer] = await relay(SIGN_IN, undefined, session);
     assert.equal(answer.result.isError, false);
     assert.match(answer.result.content[0].text, /browser is opening/);
     assert.deepEqual(t.helpers, ["sign-in-helper", "sign-in-helper"]);
@@ -149,8 +145,6 @@ describe("the memory tools", () => {
   it("wait for the sign-in initialize starts, before its helper has taken the lock, and use its key", async () => {
     delete options.env.CLAUDE_PLUGIN_OPTION_API_KEY;
     options.env = { ...options.env, CI: "", CLAUDE_CODE_SESSION_ATTENDED: "1", DISPLAY: ":0", ALEXEIN_CONSOLE_URL: "https://console.example.test" };
-    // The helper as it really starts: a moment later, then the key once the person allows it. No lock is
-    // taken before `relay` asks.
     hooks.io.detach = (_cfg, argv) => {
       t.helpers.push(argv[0]);
       setTimeout(() => {
@@ -164,8 +158,8 @@ describe("the memory tools", () => {
   });
 
   it("wait under each agent's own start-up timeout", () => {
-    assert.equal(hooks.HOSTS[hooks.CLAUDE].mcpWait, 20); // Claude Code gives a server 30 s
-    for (const id of ["codex", "cursor", "copilot"]) assert.equal(hooks.HOSTS[id].mcpWait, 8); // Codex 10 s
+    assert.equal(hooks.HOSTS[hooks.CLAUDE].mcpWait, 20);
+    for (const id of ["codex", "cursor", "copilot"]) assert.equal(hooks.HOSTS[id].mcpWait, 8);
   });
 
   it("keep the memory tools read-only where saving is turned off for them", async () => {
@@ -176,11 +170,11 @@ describe("the memory tools", () => {
     assert.deepEqual(listed.result.tools, [{ name: "memory_search" }]);
     for (const name of ["memory_add", "memory_suggest_procedure"]) {
       const save = { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name, arguments: {} } };
-      const [refused] = await relay(save); // `refuse`: not sent
+      const [refused] = await relay(save);
       assert.equal(refused.result.isError, true, name);
       assert.match(refused.result.content[0].text, /read only/);
     }
-    options.env.CLAUDE_PLUGIN_OPTION_TOOLS_SAVE = "${user_config.tools_save}"; // unset: saving on
+    options.env.CLAUDE_PLUGIN_OPTION_TOOLS_SAVE = "${user_config.tools_save}";
     assert.equal(new hooks.Config(options).toolsSave, true);
   });
 
@@ -195,7 +189,7 @@ describe("the memory tools", () => {
     const net = network(respond(200, answer));
     assert.deepEqual(await relay(CALL, net, session), [CHANGED, answer]);
     assert.equal(net.requests[0].headers.authorization, "Bearer ax_minted_0123456789abcdef");
-    assert.equal(net.requests[0].headers["mcp-protocol-version"], "2025-06-18"); // the version initialize agreed
+    assert.equal(net.requests[0].headers["mcp-protocol-version"], "2025-06-18");
     assert.equal(session.unsigned, false);
   });
 
@@ -203,17 +197,16 @@ describe("the memory tools", () => {
     let asks = 0;
     hooks.io.keyKind = async (_cfg, timeout) => {
       asks++;
-      assert.equal(timeout, 10); // a tool call may take longer than a hook
+      assert.equal(timeout, 10);
       if (asks === 1) throw new TypeError("fetch failed");
       return "personal";
     };
     fs.rmSync(path.join(t.data, "key-kind.json"), { force: true });
     let [answer] = await relay(CALL);
     assert.match(answer.result.content[0].text, /could not be reached to confirm/);
-    [answer] = await relay(CALL); // a moment later: not asked again yet, and nothing sent
+    [answer] = await relay(CALL);
     assert.match(answer.result.content[0].text, /could not be reached to confirm/);
     assert.equal(asks, 1);
-    // Ten seconds on, not five minutes as a hook waits: asked again, and the call goes through.
     const file = path.join(t.data, "key-kind.json");
     const kinds = JSON.parse(fs.readFileSync(file, "utf8"));
     for (const entry of Object.values(kinds)) entry.unknown_at = new Date(Date.now() - 11000).toISOString();
@@ -243,7 +236,7 @@ describe("the memory tools", () => {
     const cfg = new hooks.Config(options);
     assert.equal(cfg.key, "");
     assert.equal(cfg.api, hooks.DEFAULT_API);
-    const [answer] = await relay(LIST); // `refuse`: nothing sent
+    const [answer] = await relay(LIST);
     assert.deepEqual(answer.result.tools.map((tool) => tool.name), ["alexein_sign_in"]);
   });
 
@@ -295,7 +288,6 @@ describe("the memory tools", () => {
       assert.ok(Date.now() - started < 3000, "initialize is answered without waiting for a sign-in");
       assert.equal(lines[0].id, 1);
       assert.match(lines[0].result.instructions, /not signed in/);
-      // The sign-in lands (the helper writes this): the agent is told, and its next list goes to Alexein.
       fs.writeFileSync(path.join(t.data, "signed-in.json"), JSON.stringify({ key: "ax_minted_0123456789abcdef", api_url: api }));
       await arrived(2);
       assert.deepEqual(lines[1], CHANGED);
