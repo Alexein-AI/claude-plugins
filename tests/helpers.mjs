@@ -1,7 +1,3 @@
-// What the tests share: a scratch data directory, the hooks run as an agent runs them (JSON in,
-// options in the environment), and a stand-in for the network that records each request and
-// answers from a list. A test that reaches the network unasked fails.
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -15,8 +11,6 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const PLUGIN = path.join(ROOT, "plugins", "alexein");
 export const SCRIPT = path.join(PLUGIN, "scripts", "alexein_hooks.mjs");
 export const KEY = "tm_testkey_0123456789abcdef";
-// The pushed-recall flags are on by default; the tests of everything else run with them off, so
-// each hook does only its own part (push.test.mjs turns them on).
 export const FLAGS_OFF = {
   ALEXEIN_RECALL_EVERY_PROMPT: "0",
   ALEXEIN_RECALL_BEFORE_EDIT: "0",
@@ -34,16 +28,13 @@ export const SEARCH = {
   notes: [],
 };
 
-/** An answer the stand-in gives: a fresh Response each time it is used. */
 export const respond =
   (status, body = {}, headers = { "content-type": "application/json" }) =>
   () =>
     new Response(status === 204 ? null : typeof body === "string" ? body : JSON.stringify(body), { status, headers });
 
-/** fetch failing as it does offline. */
 export const offline = () => new TypeError("fetch failed", { cause: new Error("offline") });
 
-/** An answer that comes after `ms`, unless the request gives up first. */
 export const late =
   (ms, answer) =>
   (init = {}) =>
@@ -55,7 +46,6 @@ export const late =
       });
     });
 
-/** A stand-in for the API: records each request and answers from `answers`, then 200 {}. */
 export function network(...answers) {
   const net = async (url, init = {}) => {
     const headers = Object.fromEntries(Object.entries(init.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
@@ -76,7 +66,6 @@ export function network(...answers) {
   return net;
 }
 
-/** process.env as `env` alone while `work` runs, then as it was. */
 export async function withEnv(env, work) {
   const saved = { ...process.env };
   for (const key of Object.keys(process.env)) delete process.env[key];
@@ -92,11 +81,6 @@ export async function withEnv(env, work) {
 export const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-/**
- * One test's world: a scratch folder with the data directory in it, Claude Code's options, the
- * sender run inline when the hooks start it (or counted only), every key personal as the API would
- * say, and no sign-in ever started for real. `t.done()` puts everything back.
- */
 export function base() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alexein-test-"));
   const t = {
@@ -140,7 +124,6 @@ export function base() {
     throw new Error("a browser was opened");
   };
 
-  /** One hook as Claude Code runs it, with `argv` after the script; its stdout. */
   t.main = async (argv, payload = {}, { env = t.env, net = t.refuse, raw = null } = {}) => {
     hooks.io.fetch = net;
     const out = [];
@@ -151,7 +134,7 @@ export function base() {
         print: (line) => out.push(line + "\n"),
       }),
     );
-    await Promise.all(t.pending); // a sender started inline finishes before the test looks
+    await Promise.all(t.pending);
     hooks.io.fetch = t.refuse;
     assert.equal(code, 0);
     if (net === t.refuse) assert.equal(t.reached, false, "the network was reached");
