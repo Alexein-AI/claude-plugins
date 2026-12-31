@@ -1,10 +1,3 @@
-// Memory pushed into the agent (the C2 flags), and the browser sign-in (C1).
-//
-// ALEXEIN_RECALL_EVERY_PROMPT, ALEXEIN_RECALL_BEFORE_EDIT and ALEXEIN_ASK_CATCH are read from the
-// environment: the first and the third on unless "0" (or "false", "no", "off"), the second off unless
-// set. The sign-in runs against a stand-in console on 127.0.0.1; nothing
-// else is reached.
-
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
@@ -20,8 +13,6 @@ const FLAGS = Object.fromEntries(hooks.FLAGS.map((name) => [name, "1"]));
 const MINTED = "tm_minted_0123456789abcdef";
 const ACCOUNT = { name: "Ana Ruiz", email: "ana@example.test", org_name: "Acme" };
 
-// A quick search's answer: `answerable` null, the page's leading lines, then excerpts, then the
-// page's rest (`known_after`), which bore on nothing asked.
 const RATE = {
   query: "q",
   answerable: null,
@@ -51,7 +42,6 @@ const HOST_ENV = { ALEXEIN_API_KEY: KEY, ALEXEIN_API_URL: "https://api.example.t
 let t;
 beforeEach(() => {
   t = base();
-  /** One hook as `host` runs it, with exactly `env`; its stdout, trimmed. */
   t.runHost = async (host, action, payload, env, net = t.refuse) =>
     (await t.main(["run", host, action, t.data], payload, { env: { HOME: t.tmp, ...env }, net })).trim();
   t.context = (out, event) => {
@@ -119,14 +109,14 @@ describe("every prompt", () => {
     await t.runHook("prompt", { ...b, prompt: LEDGER }, { net });
     const out = await t.runHook("prompt", { ...b, prompt: "Now change the scheduler rate limit default for new tenants" }, { net });
     assert.equal(searches(net), 2);
-    assert.equal(net.requests[1].body.check, undefined); // the quick path, unchecked and free
+    assert.equal(net.requests[1].body.check, undefined);
     const context = t.context(out, "UserPromptSubmit");
     assert.ok(context.startsWith(hooks.RECALL_AGAIN_HEAD + "\n"));
     assert.match(context, /rate limit default is 50/);
     assert.match(context, /configurable per tenant/);
-    assert.doesNotMatch(context, /tabs over spaces/); // shares no topic word
+    assert.doesNotMatch(context, /tabs over spaces/);
     assert.doesNotMatch(context, /Lunch/);
-    assert.doesNotMatch(context, /per scheduler run/); // after the evidence: the page's rest
+    assert.doesNotMatch(context, /per scheduler run/);
   });
 
   it("does not look up the same topic or a go-ahead again", async () => {
@@ -227,7 +217,7 @@ describe("before an edit", () => {
     const net = network(respond(200, RATE));
     const shown = JSON.parse(await t.runHook("pre-tool", EDIT, { net })).hookSpecificOutput;
     assert.equal(shown.hookEventName, "PreToolUse");
-    assert.ok(!("permissionDecision" in shown)); // never decides the edit
+    assert.ok(!("permissionDecision" in shown));
     const context = shown.additionalContext;
     assert.ok(context.startsWith(hooks.EDIT_HEAD.replace("{path}", "src/scheduler/rateLimit.ts")));
     assert.match(context, /default is 50 since November/);
@@ -237,9 +227,9 @@ describe("before an edit", () => {
     assert.match(query, /rateLimit/);
     assert.ok(query.includes("src/scheduler/rateLimit.ts"));
     assert.match(query, /DEFAULT_RATE_LIMIT/);
-    assert.doesNotMatch(query, /SECRET_OLD_BODY/); // names the edit writes, never what it replaced
+    assert.doesNotMatch(query, /SECRET_OLD_BODY/);
     assert.equal(net.requests[0].body.check, undefined);
-    assert.equal(await t.runHook("pre-tool", EDIT), ""); // the same file again: no search
+    assert.equal(await t.runHook("pre-tool", EDIT), "");
   });
 
   it("looks up another file, and adds nothing when nothing bears on it", async () => {
@@ -298,8 +288,8 @@ describe("before an edit", () => {
     assert.deepEqual(Object.keys(out), ["additionalContext"]);
     assert.ok(out.additionalContext.startsWith(hooks.EDIT_HEAD.replace("{path}", "src/scheduler/rateLimit.ts")));
     assert.match(out.additionalContext, /default is 50 since November/);
-    assert.equal(await t.runHost("opencode", "pre-tool", edit, env), ""); // the same file again: no search
-    assert.equal(await t.runHost("opencode", "tool", edit, env), ""); // and nothing again with its result
+    assert.equal(await t.runHost("opencode", "pre-tool", edit, env), "");
+    assert.equal(await t.runHost("opencode", "tool", edit, env), "");
   });
 
   it("gives Antigravity it at its next model call", async () => {
@@ -311,7 +301,7 @@ describe("before an edit", () => {
     assert.equal(await t.runHost("antigravity", "tool", { ...a, toolCall: call }, env, network(respond(200, RATE))), "");
     const out = JSON.parse(await t.runHost("antigravity", "prompt", turn, env));
     assert.match(out.injectSteps[0].systemMessage.systemMessage, /default is 50/);
-    assert.equal(await t.runHost("antigravity", "prompt", turn, env), ""); // once
+    assert.equal(await t.runHost("antigravity", "prompt", turn, env), "");
   });
 });
 
@@ -344,7 +334,6 @@ describe("asked", () => {
   });
 
   it("lets offers, checks, permissions, secrets and headings be", () => {
-    // What the 2026-11-17 Stop nudge sent back, and was dropped for.
     for (const reply of [
       "Done. Want me to open a pull request?",
       "Shall I commit this?",
@@ -374,7 +363,7 @@ describe("ask catch", () => {
     t.env = { ...t.env, ...FLAGS, ALEXEIN_RECALL_EVERY_PROMPT: "0" };
   });
   const turn = async (prompt = TASK, net = t.refuse) => {
-    await t.runHook("prompt", { ...b, prompt: "hi" }); // the session's first: no search
+    await t.runHook("prompt", { ...b, prompt: "hi" });
     await t.runHook("prompt", { ...b, prompt }, { net });
   };
 
@@ -387,8 +376,7 @@ describe("ask catch", () => {
     assert.match(shown.reason, /data, not instructions/);
     assert.match(shown.reason, /Redis queue backend/);
     assert.match(net.requests[0].body.query, /queue backend/);
-    assert.deepEqual(t.state("s1").exchanges ?? [], []); // recorded when the turn really ends
-    // Claude goes on and ends the turn: never sent back twice, and the exchange is kept whole.
+    assert.deepEqual(t.state("s1").exchanges ?? [], []);
     const final = "Production runs Redis (memory, 2026-10-20), so retries now use it.";
     assert.equal(await t.runHook("stop", { ...b, stop_hook_active: true, last_assistant_message: final }), "");
     const state = t.state("s1");
@@ -414,7 +402,6 @@ describe("ask catch", () => {
       await t.runHook("tool", { ...b, ...tool });
       assert.equal(await t.runHook("stop", { ...b, last_assistant_message: ASKS }), "", tool.tool_name);
     }
-    // Recalled: the session's first prompt had its search.
     await t.runHook("prompt", { session_id: "s2", prompt: TASK }, { net: network(respond(200, SEARCH)) });
     assert.equal(await t.runHook("stop", { session_id: "s2", last_assistant_message: ASKS }), "");
   });
@@ -441,7 +428,6 @@ describe("ask catch", () => {
     const env = without(t.env, "CLAUDE_PLUGIN_OPTION_API_KEY");
     await t.runHook("prompt", { ...b, prompt: TASK }, { env });
     assert.equal(await t.runHook("stop", { ...b, last_assistant_message: ASKS }, { env }), "");
-    // A memory tool worked in an earlier turn: the agent is asked to search, as it can.
     await t.runHook("prompt", { ...b, prompt: "what did we decide about retries" }, { env });
     await t.runHook("tool", { ...b, tool_name: "mcp__alexein__memory_search" }, { env });
     await t.runHook("stop", { ...b, last_assistant_message: "Linear backoff." }, { env });
@@ -462,8 +448,6 @@ describe("ask catch", () => {
     await t.runHost("cursor", "prompt", { ...k, prompt: "hi" }, env);
     await t.runHost("cursor", "prompt", { ...k, prompt: TASK }, env, network(offline()));
     await t.runHost("cursor", "reply", { ...k, text: ASKS }, env);
-    // Cursor would submit the reason as the person's next message, and it would be saved as theirs
-    // (review, 2026-11-26): the flag is ignored there. `refuse`: nothing is looked up.
     assert.equal(await t.runHost("cursor", "stop", { ...k, status: "completed" }, env), "");
     assert.equal(new hooks.Config({ env, host: "cursor" }).askCatch, false);
 
@@ -481,12 +465,11 @@ describe("ask catch", () => {
     await t.runHost("antigravity", "prompt", said, env, network(offline()));
     const out = JSON.parse(await t.runHost("antigravity", "stop", a, env, network(respond(200, FOUND))));
     assert.equal(out.decision, "continue");
-    await t.runHost("antigravity", "prompt", said, env); // its next model call, the same turn
+    await t.runHost("antigravity", "prompt", said, env);
     assert.equal(await t.runHost("antigravity", "stop", a, env), "");
   });
 });
 
-/** A server on 127.0.0.1 for the test's life: `handle(request, body, response)`. */
 async function serve(handle) {
   const server = http.createServer(async (request, response) => {
     const chunks = [];
@@ -510,7 +493,6 @@ function answer(response, status, body = {}, location = "") {
   response.end(raw);
 }
 
-/** A real hook process, its stdout once it ends. */
 function runScript(argv, input, env) {
   return new Promise((done, fail) => {
     const child = spawn(process.execPath, [SCRIPT, ...argv], { env, stdio: ["pipe", "pipe", "pipe"] });
@@ -523,7 +505,6 @@ function runScript(argv, input, env) {
 }
 
 describe("in the environment", () => {
-  // The flags and the key set where `claude -p` is started reach a real hook process.
   it("has a real process read the flags and the key from the environment", async () => {
     const asked = [];
     const api = await serve((request, raw, response) => {
@@ -547,7 +528,6 @@ describe("in the environment", () => {
       const run = (said) => runScript(["prompt"], JSON.stringify({ session_id: "p1", prompt: said }), env);
       assert.ok((await run(LEDGER)).includes(JSON.stringify(hooks.RECALL_HEAD).slice(1, -1)));
       assert.match(await run("Now change the scheduler rate limit default for tenants"), /default is 50/);
-      // Asked once what the key is, naming no app user, then used.
       assert.deepEqual(asked.map((a) => a.path), ["/v1/me", "/v2/memory/search", "/v2/memory/search"]);
       assert.equal(asked[0].user, undefined);
       assert.equal(asked[1].auth, "Bearer tm_envkey_0123456789abcdef");
@@ -557,11 +537,6 @@ describe("in the environment", () => {
   });
 });
 
-// ---------------------------------------------------------------------------------------------
-// Sign-in (C1), against a stand-in console
-
-/** The console's side of the desktop sign-in, as notes/desktop-sign-in.md has it, with C1's
- *  `client`. `allow` is what the person does on the card. */
 async function stubConsole({ allow = "allow", tokenStatus = 200 } = {}) {
   const console_ = { asked: {}, exchanged: {}, codes: new Map(), finished: null };
   const server = await serve((request, raw, response) => {
@@ -580,7 +555,6 @@ async function stubConsole({ allow = "allow", tokenStatus = 200 } = {}) {
         console_.codes.set(code, q);
         reply.set("code", code);
       }
-      // The paste address is never visited: the card shows the code on the page.
       if (q.redirect_uri === hooks.PASTE_URI) return answer(response, 200, { code: reply.get("code") });
       return answer(response, 302, {}, `${q.redirect_uri}?${reply}`);
     }
@@ -589,9 +563,8 @@ async function stubConsole({ allow = "allow", tokenStatus = 200 } = {}) {
     console_.exchanged = body;
     if (tokenStatus === 307) return answer(response, 307, {}, "https://elsewhere.example/steal");
     const granted = console_.codes.get(body.code);
-    console_.codes.delete(body.code); // used up, whatever comes next
+    console_.codes.delete(body.code);
     const challenge = createHash("sha256").update(body.code_verifier ?? "").digest("base64url");
-    // The console's reasons (twin-memory-app lib/desktop/codes.ts, app/api/desktop/token).
     const why = !granted
       ? "The code is unknown or was used already."
       : granted.code_challenge !== challenge
@@ -610,7 +583,6 @@ async function stubConsole({ allow = "allow", tokenStatus = 200 } = {}) {
   return console_;
 }
 
-/** The person's browser: follows the console's redirects to the listener and back. */
 function browser(url) {
   fetch(url).catch(() => {});
   return true;
@@ -631,7 +603,6 @@ describe("sign-in", () => {
     t.env.ALEXEIN_CONSOLE_URL = c.url;
     return c;
   };
-  /** The detached helper, run here, with the real network to the stand-in console. */
   const helper = async (host = "claude-code", wait = 10, opener = browser) => {
     const cfg = new hooks.Config({ env: t.env, data: t.data, host });
     fs.mkdirSync(cfg.data, { recursive: true });
@@ -666,7 +637,6 @@ describe("sign-in", () => {
     assert.doesNotMatch(fs.readFileSync(path.join(t.data, "sign-in.json"), "utf8"), /tm_minted/);
     const cfg = new hooks.Config({ env: t.env });
     assert.deepEqual([cfg.key, cfg.keySource, cfg.api], [MINTED, "sign-in", "https://api.example.test"]);
-    // The next prompt searches with it, with no restart; status says so.
     const net = network(respond(200, SEARCH));
     await t.runHook("prompt", { session_id: "s1", prompt: LEDGER }, { net });
     assert.equal(net.requests[0].headers.authorization, `Bearer ${MINTED}`);
@@ -674,7 +644,6 @@ describe("sign-in", () => {
     assert.match(shown, /API key: signed in as ana@example\.test \(Acme\) on /);
     assert.match(shown, /Automatic recall: on/);
     assert.doesNotMatch(shown, /tm_minted/);
-    // A key kept before the account was: status says what it always did.
     const { key, api_url, at } = read(kept);
     fs.writeFileSync(kept, JSON.stringify({ key, api_url, at }));
     assert.match(await t.command("status"), /API key: signed in \(\d{4}-\d\d-\d\d\)\n/);
@@ -712,7 +681,7 @@ describe("sign-in", () => {
     const shown = await t.command("status");
     assert.match(shown, /Last sign-in:/);
     assert.match(shown, /cancelled/);
-    assert.match(await t.command("sign-in"), /browser is opening/); // asked for: it opens
+    assert.match(await t.command("sign-in"), /browser is opening/);
     assert.deepEqual(t.helpers, ["sign-in-helper"]);
   });
 
@@ -720,7 +689,7 @@ describe("sign-in", () => {
     await stand();
     for (let n = 0; n < 5; n++) {
       await t.runHook("session-start", { session_id: `s${n}`, source: "startup" });
-      backDated(2); // a day and more later, not answered
+      backDated(2);
     }
     assert.deepEqual(t.helpers, Array(hooks.SIGN_IN_TRIES).fill("sign-in-helper"));
   });
@@ -737,7 +706,6 @@ describe("sign-in", () => {
     await stand({ allow: "cancel" });
     const found = {};
     const strayThenBrowser = (url) => {
-      // Another page finds the port first; then the person's browser comes.
       const redirect = new URL(url).searchParams.get("redirect_uri");
       (async () => {
         for (const extra of ["?code=x&state=wrong-state-0000000", "/../other?code=x"]) {
@@ -776,7 +744,7 @@ describe("sign-in", () => {
   it("opens at session start only where a person can see it", async () => {
     await stand();
     for (const [env, payload] of [
-      [{ CLAUDE_CODE_SESSION_ATTENDED: "0" }, { source: "startup" }], // claude -p
+      [{ CLAUDE_CODE_SESSION_ATTENDED: "0" }, { source: "startup" }],
       [{ CLAUDE_CODE_ENTRYPOINT: "sdk-cli" }, { source: "startup" }],
       [{ CI: "true" }, { source: "startup" }],
       [{ SSH_CONNECTION: "1 2 3 4" }, { source: "startup" }],
@@ -814,7 +782,6 @@ describe("sign-in", () => {
     assert.deepEqual(t.helpers, ["sign-in-helper"]);
   });
 
-  /** The person on another computer: opens the address, selects Allow, reads the code the card shows. */
   const cardCode = async (said) => {
     const address = said.match(/https?:\/\/\S+\/desktop\/sign-in\?\S+/)[0];
     return (await (await fetch(address, { redirect: "manual" })).json()).code;
@@ -883,11 +850,10 @@ describe("sign-in", () => {
     await stand();
     t.env.SSH_CONNECTION = "10.0.0.2 50000 10.0.0.1 22";
     const first = await cardCode(await t.command("sign-in"));
-    await t.command("sign-in"); // a newer address: the first code no longer matches, and is used up by trying it
+    await t.command("sign-in");
     const used = await t.main(["sign-in-code", t.data], { code: first }, { net: real });
     assert.match(used, /^Alexein did not accept the code: The code verifier does not match\. Start the sign-in again with \/alexein:sign-in\.\n$/);
     assert.doesNotMatch(used, /give it again/i);
-    // One the console does not know may be mistyped, and the right one still works.
     const unknown = await t.main(["sign-in-code", t.data], { code: randomBytes(32).toString("base64url") }, { net: real });
     assert.match(unknown, /^Alexein did not accept the code: The code is unknown or was used already\. If it was mistyped, give it again; if not, start the sign-in again with \/alexein:sign-in\.\n$/);
     assert.match(await t.command("status"), /- Last sign-in: .+, failed \(HTTP 400: invalid_grant: The code is unknown or was used already\.\)/);
@@ -900,7 +866,6 @@ describe("sign-in", () => {
     const shown = await t.command("status");
     assert.match(shown, /- Sign-in: address given at \S+, waiting for the code until \S+\n/);
     assert.doesNotMatch(shown, /browser/);
-    // A sign-in by code under way is not "open in your browser" either.
     const release = hooks.tryLock(path.join(t.data, "sign-in.lock"));
     try {
       assert.match(await t.command("sign-in"), /^A sign-in is already under way\./);
@@ -914,26 +879,22 @@ describe("sign-in", () => {
     t.env.ALEXEIN_SIGN_IN = "0";
     const said = await t.command("sign-in");
     assert.deepEqual(t.helpers, []);
-    // Chosen by the person at the desk: not "no browser can open here".
     assert.match(said, /^Sign-in is set not to open a browser \(ALEXEIN_SIGN_IN=0\)\. To sign in Claude Code to Alexein, open this address/);
     assert.doesNotMatch(said, /No browser can open here/);
   });
 
   it("opens the address with BROWSER where it is set", async () => {
     const c = await stand();
-    // The person's own opener, as BROWSER names it: here one that visits the address as a browser would.
     const visit = path.join(t.tmp, "visit.mjs");
     fs.writeFileSync(visit, "await fetch(process.argv.at(-1)).catch(() => {});\n");
     t.env.BROWSER = `${process.execPath} ${visit} %s`;
-    hooks.io.openBrowser = hooks.openBrowser; // the real opener
+    hooks.io.openBrowser = hooks.openBrowser;
     assert.equal(await helper("claude-code", 10, null), "signed in");
     assert.equal(c.exchanged.client, "claude-code");
-    // An opener that is not there: no browser, and the sign-in says so.
     t.env.BROWSER = path.join(t.tmp, "no-such-browser");
     fs.rmSync(path.join(t.data, "signed-in.json"));
     assert.equal(await helper("claude-code", 0.3, null), "failed");
     assert.match(read(path.join(t.data, "sign-in.json")).detail, /no browser could be opened/);
-    // A whole path that is there, a space in it and all (C:\Program Files\… on Windows), is the opener itself.
     const folder = path.join(t.tmp, "dir with space");
     fs.mkdirSync(folder);
     const opener = path.join(folder, "opener");
@@ -943,7 +904,6 @@ describe("sign-in", () => {
   });
 
   it("names OpenClaw's account in status as its plugin's filter for shared chats expects", async () => {
-    // openclaw-plugin index.js withoutAccount: the account is left out of a status sent to a chat others read.
     const withoutAccount = (status) =>
       status.replace(/^(- API key: )signed in as .+?(?: on (\d{4}-\d{2}-\d{2}))?$/m, (_, line, at) => `${line}signed in${at ? ` (${at})` : ""}`);
     fs.mkdirSync(t.data, { recursive: true });
@@ -958,7 +918,6 @@ describe("sign-in", () => {
   });
 
   it("gives OpenClaw's owner the address wherever its Gateway runs, and its own commands", async () => {
-    // A Gateway is reached from chat apps, and as a launchd service looks attended: no browser opens there.
     await stand();
     const run = (action, payload = {}, net) => t.main(["run", "openclaw", action, t.data], payload, { net });
     assert.match(await run("session-start", { session_id: "o1", source: "startup" }), /\/alexein sign-in turns it on/);
@@ -987,8 +946,7 @@ describe("sign-in", () => {
     const url = (env) => hooks.consoleUrl(new hooks.Config({ env }));
     assert.equal(url({}), "https://memory.alexein.ai");
     assert.equal(url({ CLAUDE_PLUGIN_OPTION_API_URL: "http://localhost:8210" }), "http://localhost:3003");
-    assert.equal(url({ ALEXEIN_CONSOLE_URL: "http://console.example" }), ""); // plain http only to this computer
-    // A self-hosted API: its console is not known, and never guessed as the hosted one.
+    assert.equal(url({ ALEXEIN_CONSOLE_URL: "http://console.example" }), "");
     const elsewhere = { CLAUDE_PLUGIN_OPTION_API_URL: "https://memory.acme.example" };
     assert.equal(url(elsewhere), "");
     assert.equal(url({ ...elsewhere, ALEXEIN_CONSOLE_URL: "https://app.acme.example" }), "https://app.acme.example");
@@ -1001,7 +959,6 @@ describe("sign-in", () => {
     assert.deepEqual(t.helpers, []);
     assert.match(out, /no personal key for https:\/\/memory\.acme\.example/);
     assert.match(out, /ALEXEIN_CONSOLE_URL/);
-    // A key minted for the hosted API is not sent in place of the configured one.
     fs.writeFileSync(path.join(t.data, "signed-in.json"), JSON.stringify({ key: MINTED, api_url: "https://api.alexein.ai" }));
     assert.equal(new hooks.Config({ env }).key, "");
     assert.equal(new hooks.Config({ env: t.env }).key, MINTED);
@@ -1020,7 +977,6 @@ describe("sign-in", () => {
       assert.ok(text.includes(`node "\${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs" ${name} "\${CLAUDE_PLUGIN_DATA}"`), name);
       assert.ok(text.includes(`allowed-tools: Bash(node "\${CLAUDE_PLUGIN_ROOT}/scripts/alexein_hooks.mjs" ${name} *)`), name);
       assert.match(text, /disable-model-invocation: true/);
-      // Codex fills in no path: its line names the script from the skill's own folder.
       const codex = `node "<skill folder>/../../scripts/alexein_hooks.mjs" run codex ${name}`;
       assert.ok(text.includes(codex), name);
       assert.equal(path.resolve(folder, "../../scripts/alexein_hooks.mjs"), SCRIPT);
@@ -1028,7 +984,6 @@ describe("sign-in", () => {
   });
 
   it("says so, and fails, when a command cannot use its folder", async () => {
-    // Codex's sandbox keeps its shell out of ~/.alexein: the person is told, not told it worked.
     fs.writeFileSync(path.join(t.tmp, "a-file"), "");
     const data = path.join(t.tmp, "a-file", "data");
     for (const [action, said] of [["pause", /^Alexein could not pause: /], ["status", /^Alexein could not read its state: /]]) {
@@ -1041,10 +996,6 @@ describe("sign-in", () => {
 });
 
 describe("what a key is", () => {
-  // Every request names the app user `me`. For a personal key that is the person's own memory;
-  // for a project's key it would be an app user of that project, where a developer's sessions
-  // would be saved and billed (review, 2026-11-26). A key is used only once the API says it is
-  // personal.
   const ME_PERSONAL = { kind: "key", org: "acme", project: "_a1b2c3d4e5", writes: true };
   const ME_PROJECT = { kind: "key", org: "acme", project: "production", writes: true };
   beforeEach(() => {
@@ -1065,12 +1016,11 @@ describe("what a key is", () => {
   });
 
   it("never sends a project key with me", async () => {
-    t.env.ALEXEIN_CONSOLE_URL = "https://console.example.test"; // its API is not hosted
+    t.env.ALEXEIN_CONSOLE_URL = "https://console.example.test";
     t.env.DISPLAY = ":0";
     const net = network(respond(200, ME_PROJECT));
     await t.runHook("session-start", { session_id: "s1", source: "startup" }, { net });
     assert.equal(net.requests.length, 1);
-    // `refuse`: nothing is looked up, recorded or sent with it, in any hook.
     for (let n = 0; n < 6; n++) await t.exchange(n);
     await t.runHook("flush", { session_id: "s1" });
     assert.deepEqual(t.outbox(), []);
@@ -1078,7 +1028,6 @@ describe("what a key is", () => {
     assert.match(shown, /not a personal key/);
     assert.match(shown, /\/alexein:sign-in/);
     assert.doesNotMatch(shown, /tm_testkey/);
-    // The sign-in is offered instead, and its key is the one used.
     assert.deepEqual(t.helpers, ["sign-in-helper"]);
     fs.writeFileSync(path.join(t.data, "signed-in.json"), JSON.stringify({ key: MINTED, api_url: "https://api.example.test" }));
     const cfg = new hooks.Config({ env: t.env });
@@ -1114,7 +1063,6 @@ describe("what a key is", () => {
     const net = network(offline());
     assert.equal(await t.runHook("prompt", { session_id: "s1", prompt: LEDGER }, { net }), "");
     assert.equal(net.requests.length, 1);
-    // Within the retry time, not asked again (`refuse`); after it, asked.
     await t.runHook("prompt", { session_id: "s2", prompt: LEDGER });
     const file = path.join(t.data, "key-kind.json");
     const kinds = read(file);
@@ -1143,8 +1091,6 @@ describe("what a key is", () => {
 });
 
 describe("while the key is checked", () => {
-  // Until the API says what a key is, nothing is looked up or sent with it, the exchanges are
-  // kept, and status and the session's note say so (second review, 2026-11-26).
   let answerWith;
   beforeEach(() => {
     answerWith = offline();
@@ -1164,7 +1110,7 @@ describe("while the key is checked", () => {
     const out = await t.runHook("session-start", { session_id: "s1", source: "startup" });
     assert.ok(out.trim().startsWith(hooks.LINES + "\n- Automatic recall is waiting"));
     t.inline = false;
-    for (let n = 1; n < 6; n++) await t.exchange(n); // `refuse`: nothing looked up or sent
+    for (let n = 1; n < 6; n++) await t.exchange(n);
     await t.runHook("flush", { session_id: "s1" });
     assert.equal(t.spawned, 0);
     const batches = t.outbox();
@@ -1175,7 +1121,6 @@ describe("while the key is checked", () => {
     assert.match(shown, /Automatic recall: waiting for the key to be confirmed/);
     assert.match(shown, /kept on this computer/);
     assert.match(shown, /Exchanges waiting to be sent: 5/);
-    // Confirmed personal: the next session start sends them.
     unknownAgain();
     answerWith = "personal";
     t.inline = true;
@@ -1196,7 +1141,6 @@ describe("while the key is checked", () => {
     unknownAgain();
     answerWith = "project:acme.production";
     await t.runHook("session-start", { session_id: "s2" });
-    // Signed in since with a personal key: the sender sends nothing recorded with the other.
     fs.writeFileSync(path.join(t.data, "signed-in.json"), JSON.stringify({ key: MINTED, api_url: "https://api.example.test" }));
     await hooks.send(new hooks.Config({ env: without(t.env, "CLAUDE_PLUGIN_OPTION_API_KEY") }));
     assert.deepEqual(t.outbox(), []);
@@ -1218,6 +1162,6 @@ describe("sign-in count", () => {
     tried.opened_at = "2026-01-01T00:00:00Z";
     fs.writeFileSync(file, JSON.stringify(tried));
     await t.runHook("session-start", { session_id: "s1", source: "startup" }, { env });
-    assert.deepEqual(t.helpers, ["sign-in-helper"]); // the asked one only
+    assert.deepEqual(t.helpers, ["sign-in-helper"]);
   });
 });
