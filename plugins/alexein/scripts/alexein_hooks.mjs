@@ -791,6 +791,19 @@ export function logError(cfg, what) {
 // backstop; the add also asks the API to redact what it knows.
 
 const SECRET = "[secret]";
+const VALUE = String.raw`("[^"\n]*"|'[^'\n]*'|[^\s;|&"']+)`;
+const ARGUMENTS = String.raw`(?:"[^"\n]*"|'[^'\n]*'|[^\n;|&"']){0,400}?`;
+const PASSWORD_FLAGS = [
+  [String.raw`mysql\w*|mariadb[\w-]*`, "-p"],
+  ["sshpass", String.raw`-p\s*`],
+  [String.raw`mongo\w*`, String.raw`-p\s+`],
+  [String.raw`(?:docker|podman|nerdctl|helm|oras)\s+(?:registry\s+)?login`, String.raw`-p[\s=]*`],
+  ["redis-cli", String.raw`-a\s+`],
+  [String.raw`ldap\w+`, String.raw`-w\s*`],
+  ["openssl", String.raw`-pass(?:in|out)?\s+pass:`],
+  ["smbclient", String.raw`-U\s*[^\s%"']+%`],
+];
+
 const PATTERNS = [
   [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g, SECRET],
   // Keys and tokens known by their prefix.
@@ -818,7 +831,7 @@ const PATTERNS = [
   // A bearer or basic credential in a header.
   [/\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{12,}/gi, `$1 ${SECRET}`],
   // user:password@ in a URL.
-  [/\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@]+):[^\s@/]+@/gi, `$1:${SECRET}@`],
+  [/\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@]*):[^\s@/]+@/gi, `$1:${SECRET}@`],
   // A value after a name that says it is secret: password=..., "api_key": "...", TOKEN=...
   [
     new RegExp(
@@ -829,8 +842,19 @@ const PATTERNS = [
     ),
     `$1${SECRET}`,
   ],
-  // --password value, -p'value' style flags.
-  [/(--?(?:password|passwd|token|api-key|secret)[ =])(\S+)/gi, `$1${SECRET}`],
+  [new RegExp(String.raw`(?<![\w-])(--?(?!no-)(?:[a-z0-9]{1,20}-){0,3}(?:password|passwd|token|api-key|secret)[ =])${VALUE}`, "gi"), `$1${SECRET}`],
+  ...PASSWORD_FLAGS.map(([program, flag]) => [
+    new RegExp(String.raw`(?<![\w./-])((?:[\w./-]*/)?(?:${program})\b${ARGUMENTS}\s${flag})${VALUE}`, "g"),
+    `$1${SECRET}`,
+  ]),
+  [
+    new RegExp(
+      String.raw`(?<![\w-])(curl(?:\.exe)?\b${ARGUMENTS}\s(?:-[uU]\s*|--(?:proxy-)?user[ =]))` +
+        String.raw`(?:"([^\s:"]+):[^"\n]+"|'([^\s:']+):[^'\n]+'|([^\s:"']+):\S+)`,
+      "g",
+    ),
+    (_, before, double, single, bare) => `${before}${double ?? single ?? bare}:${SECRET}`,
+  ],
 ];
 
 export function stripSecrets(said) {

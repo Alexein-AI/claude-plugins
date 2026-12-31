@@ -367,6 +367,22 @@ describe("secrets", () => {
     ["-----BEGIN RSA PRIVATE KEY-----\nMIIEow\n-----END RSA PRIVATE KEY-----", "MIIEow"],
     ["mysql --password hunter3 -u root", "hunter3"],
     ["stripe sk_live_abcdefghijklmnop1234", "sk_live_abcdefghijklmnop1234"],
+    ["mysql -u root -phunter7x shop", "hunter7x"],
+    ["mysql -u root -p'hunter 7x' shop", "7x"],
+    ["mysqldump -uroot -phunter7x db", "hunter7x"],
+    ["/usr/bin/mariadb -phunter7x", "hunter7x"],
+    ["mysql --password 'hunter 7x' -u root", "7x"],
+    ["sshpass -p hunter7x ssh host", "hunter7x"],
+    ["mongosh -u app -p hunter7x", "hunter7x"],
+    ["docker login -u bob -p hunter7x reg.example", "hunter7x"],
+    ["redis-cli -h cache -a hunter7x ping", "hunter7x"],
+    ["ldapsearch -D cn=a -w hunter7x", "hunter7x"],
+    ["openssl rsa -passin pass:hunter7x", "hunter7x"],
+    ["smbclient //host/share -U bob%hunter7x", "hunter7x"],
+    ["curl -u alice:hunter7x https://x.example", "hunter7x"],
+    ['curl "https://x.example?a=1&b=2" --user "alice:hunter 7x"', "7x"],
+    ["wget --http-password hunter7x https://x.example", "hunter7x"],
+    ["redis://:hunter7x@cache:6379/0", "hunter7x"],
   ];
 
   it("strips each pattern", () => {
@@ -387,8 +403,25 @@ describe("secrets", () => {
       "fig, ax_temperature_plot = plt.subplots()",
       "ax_histogram_of_the_residuals_against_fitted_values_by_group",
       "ax_cv_prog_cc_works",
+      "docker run -u 1000:1000 -p 8080:80 mysql -c conf",
+      "docker login -u bob --password-stdin reg.example",
+      "ssh -p 2222 host",
+      "mkdir -p mysql && ls",
+      "mysql -u root -p",
+      "mysql -P 3306 -h db",
+      "psql -p 5432 -U app --no-password app",
+      "redis-cli -h cache -p 6379 ping",
+      "curl -u alice https://x.example:8443/a@b",
+      "python -m pytest -p no:cacheprovider",
+      "git push -u origin main:main",
     ])
       assert.equal(hooks.stripSecrets(text), text);
+  });
+
+  it("reads a long line quickly", () => {
+    const began = performance.now();
+    for (const word of ["mysql -u ", "curl -u a ", "docker login ", 'curl "', "--a-", "ldapx "]) hooks.stripSecrets(word.repeat(2_000));
+    assert.ok(performance.now() - began < 2_000);
   });
 
   it("keeps and sends nothing secret", async () => {
