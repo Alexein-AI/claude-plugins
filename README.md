@@ -158,8 +158,9 @@ plugin's key (**Claude Code · your computer's name**, or **Claude Code · signe
 
 `plugins/alexein/scripts/alexein_hooks.mjs` also runs in other coding agents, as
 `alexein_hooks.mjs run <host> <action>`; what each agent sends is turned into what Claude Code sends, so the same
-code does the work. Their plugins and `@alexein/cli` carry a copy (`make sync` copies it into checkouts beside this
-one):
+code does the work. Their plugins and `@alexein/cli` carry a copy of it and of the memory skill. `make sync` copies both
+into checkouts beside this one, and `make copies` says which of the published copies are not the ones here: run it after
+a release.
 
 | Agent | Plugin | How Alexein is used | First-message recall | Saving sessions |
 |---|---|---|---|---|
